@@ -34,7 +34,7 @@ scripts/               本地开发和环境检查
 
 WorkspaceSnapshot 包含 schemaVersion、revision、workspaceName、preferences、tasks、activities、workflow。业务实体包含 id、createdAt、updatedAt、version。任务只允许 draft / archived，无假的 queued/running。所有写入由 store 排队并在持久化成功后更新已保存状态，失败在界面反馈。
 
-桌面通过固定白名单命令读写应用目录下 workspace-v1.json；临时文件写入、刷盘后替换目标，保留上一份有效备份。读取失败尝试备份并提示恢复；主文件和备份均损坏时返回错误，禁止隐式重置。未来 schema 拒绝降级覆盖。浏览器预览使用带校验的 localStorage，持久性受浏览器设置影响。
+桌面通过固定白名单命令读写应用目录下 workspace-v1.json；跨进程文件锁与 revision 校验防止并发覆盖；锁忙时立即返回可重试错误。临时文件写入、刷盘后替换目标，保留上一份有效备份。读取失败尝试备份并提示恢复；主文件和备份均损坏时返回错误，禁止隐式重置。未来 schema 拒绝降级覆盖。浏览器预览使用 Web Locks 和带校验的 localStorage，持久性受浏览器设置影响。
 
 Phase 2 使用相同 repository 接口迁移至 Rust SQLite 服务。迁移先备份 JSON，事务导入，验证后记录完成标记，不将浏览器示例数据当成桌面业务数据。
 

@@ -1,0 +1,56 @@
+# Phase 0 / Phase 1 验证记录
+
+日期：2026-11-28（Asia/Shanghai）。本文件只记录已实际执行的结果，待执行项目明确标记。
+
+## 已完成
+
+| 检查           | 结果                                                                                                                          |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 环境检查       | Node 26.5.0 / npm 11.17.0 / WebView2 158.0.4370.45                                                                            |
+| Windows 工具链 | MSVC Build Tools 17.14.45 / Windows SDK 10.0.26100.0 / Rust & Cargo 1.100.1                                                   |
+| Tauri 环境诊断 | node scripts/desktop.mjs info 全部 Windows prerequisites 通过                                                                 |
+| 依赖安装       | npm install 成功，无 peer dependency 冲突；package-lock.json 已生成                                                           |
+| TypeScript     | npm run typecheck 通过                                                                                                        |
+| 单元测试       | 13/13 通过，涵盖数据契约、任务生命周期、并发队列、演示隔离、存储失败、备份恢复和陈旧版本保护                                  |
+| 浏览器验收     | 生产资源预览 + 本机 Edge，6/6 通过（2 workers，49.7 秒）                                                                      |
+| 页面与交互     | 八页、1366×768 无横向溢出、侧栏持久化、Ctrl+K、草稿 CRUD、主题/名称保存、画布连线/删除/保存、离开提示、终端标签、损坏数据保护 |
+| 前端生产构建   | Vite 7.3.8 构建成功，重型图表/画布独立拆包                                                                                    |
+| 运行时依赖审计 | npm audit --omit=dev：0 个已知漏洞                                                                                            |
+| 代码格式       | npm run format:check 通过                                                                                                     |
+| Git 空白检查   | git diff --check 通过                                                                                                         |
+| 视觉复核       | 八页深色截图、1440×1000 和浅色 1366×768 已检查；辅助字号、小高度侧栏、图形间距已调整                                          |
+
+浏览器截图由 scripts/capture.mjs 生成，位于 artifacts/screenshots（不提交 Git）。测试输出位于 test-results（不提交 Git）。
+
+## 桌面验收结果
+
+- Cargo.lock 已生成，固定 436 个依赖包；依赖下载和开发配置编译完成。
+- Rust 单元测试：5/5 通过，覆盖真实文件持久化/备份恢复、未来 schema 保护、陈旧写入/悬空连接拒绝、损坏文件保护、并发写入互斥。
+- `cargo clippy --all-targets -- -D warnings` 通过；`cargo fmt --check` 通过。
+- Tauri Windows 生产构建与 NSIS 安装包：最终构建通过，生成 9,262,592 字节的 x64 EXE 和 2,274,368 字节的 NSIS 安装包。
+- 原生窗口启动：用户手动启动成功；窗口列表确认存在 `NEXUS · AI Control Center`，进程来自本项目 release EXE。
+- 原生界面自动验收：computer-use 在用户授权及手动启动后仍返回 `Computer Use was not approved to use nexus-desktop`，未执行原生点击/输入检查。
+- 跨重启持久化：用户手动确认顶部显示 Desktop，创建“桌面持久化验收”任务草稿，关闭并重新打开应用后草稿仍在。此项为用户手动验收，自动化文件级行为另由 5 项 Rust 测试验证。
+
+最终产物：
+
+- `src-tauri/target/release/nexus-desktop.exe`，SHA-256 `9EC5B7506270138E75F876FAEEBC13F1757B0B92144A0639659D4389E96D0118`。
+- `src-tauri/target/release/bundle/nsis/NEXUS_0.1.0_x64-setup.exe`，SHA-256 `321C7EA2510CEEC628B7376A6FD378747C7804A81647A9188FE27D2F8E3E861C`。
+- NSIS 安装包生成成功；没有运行安装/卸载流程。应用启动验收使用 release EXE。
+
+## 已知限制
+
+- 当前是 Phase 1 基础工程，模型调用、CLI/PTY、Agent 调度、SQLite、知识检索、自动化执行尚未实现，页面内已明确说明。
+- 浏览器数据属于独立预览，不会自动同步到桌面。桌面真实数据位于 Settings 显示的应用数据目录。
+- Vite 在 Node 26 上有 module.register 弃用提示；不影响已验证构建。测试运行器存在 NO_COLOR/FORCE_COLOR 提示，不是应用错误。
+- Windows 安装包尚无发行签名；签名与自动更新属于后续发行配置。
+
+## 验收过程记录
+
+- 增加“保存期间继续编辑”的回归用例，确认保存完成不会清除新修改的未保存状态。
+- Vite 开发服务冷启动时并行浏览器验收发生首次导航超时，trace 显示首页响应约 20 秒、后续转换超过 30 秒总时限。端到端配置改为先构建，再在独立 4173 端口验收生产资源；不依赖开发服务的即时转换。
+- 4 个 Edge worker 同时创建页面时发生测试夹具启动超时。默认并发设为 2、单项总预算 60 秒，未放宽交互断言时限；最终全部 6 项通过，单项交互用时 1.9–7.5 秒。
+
+## 下一阶段
+
+进入 Phase 2 前单独制定 SQLite 迁移计划，先落实数据库版本、事务、备份恢复和 JSON 导入测试，再进入模型/凭据服务。

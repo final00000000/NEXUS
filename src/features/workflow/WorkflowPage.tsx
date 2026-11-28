@@ -1,0 +1,196 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  addEdge,
+  Background,
+  BackgroundVariant,
+  Controls,
+  ReactFlow,
+  useEdgesState,
+  useNodesState,
+  type Connection,
+  type Edge,
+  type Node,
+} from '@xyflow/react'
+import '@xyflow/react/dist/style.css'
+import { Bot, Braces, GitBranch, MousePointer2, Play, Save, Wrench } from 'lucide-react'
+import { useWorkspace } from '../../stores/workspaceStore'
+import type { FlowNode } from '../../domain/types'
+import { Badge, Button, PageHeader, PhaseNotice } from '../../components/ui'
+const kinds = [
+  { type: 'agent', name: 'Agent 节点', icon: Bot, description: '分配智能体任务' },
+  { type: 'model', name: '模型节点', icon: Braces, description: '调用语言模型' },
+  { type: 'condition', name: '条件节点', icon: GitBranch, description: '根据条件选择路径' },
+  { type: 'tool', name: '工具节点', icon: Wrench, description: '调用外部能力' },
+] as const
+type CanvasNode = Node<{ label: string; kind: FlowNode['type'] }>
+export default function WorkflowPage() {
+  const { snapshot, saveWorkflow, saving, notify, setWorkflowDirty } = useWorkspace()
+  const draft = snapshot.workflow
+  const [name, setName] = useState(draft.name)
+  const [dirty, setDirty] = useState(false)
+  const editRevision = useRef(0)
+  const markDirty = useCallback(() => {
+    editRevision.current += 1
+    setDirty(true)
+  }, [])
+  const [nodes, setNodes, changeNodes] = useNodesState<CanvasNode>(
+    draft.nodes.map((n) => ({
+      id: n.id,
+      position: { x: n.x, y: n.y },
+      data: { label: n.label, kind: n.type },
+      className: `flow-node-${n.type}`,
+    })),
+  )
+  const [edges, setEdges, changeEdges] = useEdgesState<Edge>(
+    draft.edges.map((e) => ({ ...e, animated: false })),
+  )
+  const onConnect = useCallback(
+    (connection: Connection) => {
+      setEdges((items) => addEdge(connection, items))
+      markDirty()
+    },
+    [setEdges, markDirty],
+  )
+  useEffect(() => {
+    setWorkflowDirty(dirty)
+  }, [dirty, setWorkflowDirty])
+  useEffect(() => () => setWorkflowDirty(false), [setWorkflowDirty])
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+  function add(type: FlowNode['type'], label: string) {
+    if (nodes.length >= 100) {
+      notify('单个画布最多 100 个节点。', 'error')
+      return
+    }
+    setNodes((items) => [
+      ...items,
+      {
+        id: crypto.randomUUID(),
+        position: { x: 70 + (items.length % 3) * 240, y: 70 + Math.floor(items.length / 3) * 120 },
+        data: { label, kind: type },
+        className: `flow-node-${type}`,
+      },
+    ])
+    markDirty()
+  }
+  async function save() {
+    const savingRevision = editRevision.current
+    const result = await saveWorkflow({
+      ...draft,
+      name: name.trim() || '未命名工作流',
+      nodes: nodes.map((n) => ({
+        id: n.id,
+        type: n.data.kind,
+        label: n.data.label,
+        x: n.position.x,
+        y: n.position.y,
+      })),
+      edges: edges
+        .filter((e) => nodes.some((n) => n.id === e.source) && nodes.some((n) => n.id === e.target))
+        .map(({ id, source, target }) => ({ id, source, target })),
+    })
+    if (result && editRevision.current === savingRevision) setDirty(false)
+  }
+  return (
+    <div>
+      <PageHeader
+        eyebrow="CONNECT IDEAS. DESIGN THE FLOW."
+        title="Workflow"
+        description="让每一步有序连接，把重复的事交给流程。"
+        actions={
+          <>
+            <Button
+              onClick={() => notify('工作流运行将在 Phase 6 接入。当前可编辑和保存画布草稿。')}
+            >
+              <Play size={14} />
+              运行说明
+            </Button>
+            <Button variant="primary" onClick={() => void save()} disabled={saving}>
+              <Save size={15} />
+              {saving ? '保存中…' : '保存草稿'}
+            </Button>
+          </>
+        }
+      />
+      <PhaseNotice phase={6}>
+        画布编辑与保存已可用；执行引擎尚未接入。离开页面前请保存草稿。
+      </PhaseNotice>
+      <div className="workflow-editor">
+        <aside className="node-palette">
+          <div className="eyebrow">NODE LIBRARY</div>
+          <h3>构建你的流程</h3>
+          <p>点击添加节点，拖动端点连接。</p>
+          {kinds.map((kind) => (
+            <button key={kind.type} onClick={() => add(kind.type, kind.name)}>
+              <span className={`node-icon ${kind.type}`}>
+                <kind.icon size={18} />
+              </span>
+              <span>
+                {kind.name}
+                <small>{kind.description}</small>
+              </span>
+              <span className="node-plus">+</span>
+            </button>
+          ))}
+          <div className="palette-tip">
+            <MousePointer2 size={17} />
+            <span>选中节点后按 Delete 删除。拖动背景平移，滚轮缩放。</span>
+          </div>
+        </aside>
+        <div className="canvas-container">
+          <div className="canvas-heading">
+            <input
+              aria-label="工作流名称"
+              maxLength={120}
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value)
+                markDirty()
+              }}
+            />
+            <Badge tone={dirty ? 'amber' : 'neutral'}>{dirty ? '未保存' : '已保存草稿'}</Badge>
+            <span>
+              {nodes.length} 节点 · {edges.length} 连接
+            </span>
+          </div>
+          <div className="flow-canvas">
+            <ReactFlow
+              nodes={nodes}
+              edges={edges}
+              onNodesChange={(changes) => {
+                changeNodes(changes)
+                if (changes.some((c) => c.type !== 'select' && c.type !== 'dimensions')) markDirty()
+              }}
+              onEdgesChange={(changes) => {
+                changeEdges(changes)
+                if (changes.some((c) => c.type !== 'select')) markDirty()
+              }}
+              onConnect={onConnect}
+              fitView
+              colorMode={snapshot.preferences.theme}
+              deleteKeyCode={['Backspace', 'Delete']}
+              minZoom={0.3}
+              maxZoom={1.7}
+            >
+              <Background variant={BackgroundVariant.Dots} gap={22} size={1} />
+              <Controls showInteractive={false} />
+              {!nodes.length && (
+                <div className="canvas-empty">
+                  <GitBranch size={30} />
+                  <h3>从一个节点开始</h3>
+                  <p>从左侧添加 Agent、模型、条件或工具节点。</p>
+                </div>
+              )}
+            </ReactFlow>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

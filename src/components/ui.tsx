@@ -1,0 +1,197 @@
+import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { ArrowUpRight, X, type LucideIcon } from 'lucide-react'
+export function Button({
+  children,
+  className = '',
+  variant = 'secondary',
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger'
+}) {
+  return (
+    <button className={`button button-${variant} ${className}`} {...props}>
+      {children}
+    </button>
+  )
+}
+export function IconButton({
+  label,
+  children,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
+  return (
+    <button type="button" className="icon-button" aria-label={label} title={label} {...props}>
+      {children}
+    </button>
+  )
+}
+export function Badge({
+  children,
+  tone = 'neutral',
+  dot = false,
+}: {
+  children: ReactNode
+  tone?: 'neutral' | 'green' | 'purple' | 'amber' | 'red'
+  dot?: boolean
+}) {
+  return (
+    <span className={`badge badge-${tone}`}>
+      {dot && <span className="status-dot" />}
+      {children}
+    </span>
+  )
+}
+export function PageHeader({
+  eyebrow,
+  title,
+  description,
+  actions,
+}: {
+  eyebrow: string
+  title: string
+  description: string
+  actions?: ReactNode
+}) {
+  return (
+    <div className="page-heading">
+      <div>
+        <div className="eyebrow">{eyebrow}</div>
+        <h1>{title}</h1>
+        <p>{description}</p>
+      </div>
+      <div className="page-actions">{actions}</div>
+    </div>
+  )
+}
+export function SectionHeading({
+  title,
+  subtitle,
+  action,
+}: {
+  title: string
+  subtitle?: string
+  action?: ReactNode
+}) {
+  return (
+    <div className="section-heading">
+      <div>
+        <h2>{title}</h2>
+        {subtitle && <p>{subtitle}</p>}
+      </div>
+      {action}
+    </div>
+  )
+}
+export function EmptyState({
+  icon: Icon,
+  title,
+  description,
+  action,
+  compact = false,
+}: {
+  icon: LucideIcon
+  title: string
+  description: string
+  action?: ReactNode
+  compact?: boolean
+}) {
+  return (
+    <div className={`empty-state ${compact ? 'compact' : ''}`}>
+      <div className="empty-symbol">
+        <Icon size={23} strokeWidth={1.5} />
+      </div>
+      <h3>{title}</h3>
+      <p>{description}</p>
+      {action}
+    </div>
+  )
+}
+export function PhaseNotice({ phase, children }: { phase: number; children: ReactNode }) {
+  return (
+    <div className="phase-notice">
+      <Badge tone="amber">PHASE {phase}</Badge>
+      <span>{children}</span>
+    </div>
+  )
+}
+export function Modal({
+  open,
+  onClose,
+  title,
+  subtitle,
+  children,
+  wide = false,
+}: {
+  open: boolean
+  onClose(): void
+  title: string
+  subtitle?: string
+  children: ReactNode
+  wide?: boolean
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current
+    if (open && dialog && !dialog.open) dialog.showModal()
+    if (!open && dialog?.open) dialog.close()
+  }, [open])
+  return (
+    <dialog
+      ref={ref}
+      className={`modal ${wide ? 'modal-wide' : ''}`}
+      aria-label={title}
+      onCancel={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div className="modal-heading">
+        <div>
+          <h2>{title}</h2>
+          {subtitle && <p>{subtitle}</p>}
+        </div>
+        <IconButton label="关闭对话框" onClick={onClose}>
+          <X size={18} />
+        </IconButton>
+      </div>
+      {children}
+    </dialog>
+  )
+}
+export function TextLink({ children, onClick }: { children: ReactNode; onClick(): void }) {
+  return (
+    <button className="text-link" onClick={onClick}>
+      {children}
+      <ArrowUpRight size={14} />
+    </button>
+  )
+}
+export function Switch({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean
+  onChange(): void
+  label: string
+}) {
+  return (
+    <button
+      className={`switch ${checked ? 'checked' : ''}`}
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={onChange}
+    >
+      <span />
+    </button>
+  )
+}
+export function formatTime(value: string) {
+  return new Date(value).toLocaleString('zh-CN', {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}

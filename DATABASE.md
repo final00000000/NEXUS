@@ -8,22 +8,22 @@ SQLite 数据由 Rust 服务统一访问，位于应用数据目录。启用 for
 
 ## 计划表结构
 
-| 表 | 主键与关键字段 | 关系/索引 |
-| --- | --- | --- |
-| schema_migrations | version PK, checksum, applied_at | 只追加，校验历史迁移 |
-| workspaces | id PK, name, timestamps, version | 单工作区起步，保留扩展边界 |
-| settings | key PK, value_json, updated_at, version | 非敏感设置 |
-| model_profiles | id PK, provider, base_url, model_id, capabilities_json, secret_ref, timestamps, version | provider 索引；不含密钥 |
-| agents | id PK, workspace_id FK, name, adapter, config_json, timestamps, version | workspace_id 索引 |
-| tasks | id PK, workspace_id FK, parent_id FK nullable, title, description, status, timestamps, version | workspace/status/created_at 组合索引 |
-| task_runs | id PK, task_id FK, agent_id FK nullable, state, started_at, finished_at, error_code | task_id、state 索引 |
-| model_calls | id PK, model_profile_id FK, task_run_id FK nullable, status, input_tokens, output_tokens, duration_ms, created_at | model/time 索引；Token 非负、未知值为 NULL |
-| activities | id PK, workspace_id FK, kind, summary, entity_id, created_at, version | workspace/time 索引，脱敏摘要 |
-| workflows | id PK, workspace_id FK, name, graph_json, timestamps, version | graph schema 独立版本 |
-| workflow_runs | id PK, workflow_id FK, state, context_json, started_at, finished_at | workflow/time 索引 |
-| memories | id PK, workspace_id FK, type, title, content, source_ref, timestamps, version | FTS5 content/title；向量检索另行决策 |
-| memory_links | id PK, source_id FK, target_id FK, relation, timestamps, version | source/target/relation 唯一 |
-| schedules | id PK, workflow_id FK, rule, timezone, enabled, next_run_at, timestamps, version | next_run_at 索引 |
+| 表                | 主键与关键字段                                                                                                    | 关系/索引                                  |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| schema_migrations | version PK, checksum, applied_at                                                                                  | 只追加，校验历史迁移                       |
+| workspaces        | id PK, name, timestamps, version                                                                                  | 单工作区起步，保留扩展边界                 |
+| settings          | key PK, value_json, updated_at, version                                                                           | 非敏感设置                                 |
+| model_profiles    | id PK, provider, base_url, model_id, capabilities_json, secret_ref, timestamps, version                           | provider 索引；不含密钥                    |
+| agents            | id PK, workspace_id FK, name, adapter, config_json, timestamps, version                                           | workspace_id 索引                          |
+| tasks             | id PK, workspace_id FK, parent_id FK nullable, title, description, status, timestamps, version                    | workspace/status/created_at 组合索引       |
+| task_runs         | id PK, task_id FK, agent_id FK nullable, state, started_at, finished_at, error_code                               | task_id、state 索引                        |
+| model_calls       | id PK, model_profile_id FK, task_run_id FK nullable, status, input_tokens, output_tokens, duration_ms, created_at | model/time 索引；Token 非负、未知值为 NULL |
+| activities        | id PK, workspace_id FK, kind, summary, entity_id, created_at, version                                             | workspace/time 索引，脱敏摘要              |
+| workflows         | id PK, workspace_id FK, name, graph_json, timestamps, version                                                     | graph schema 独立版本                      |
+| workflow_runs     | id PK, workflow_id FK, state, context_json, started_at, finished_at                                               | workflow/time 索引                         |
+| memories          | id PK, workspace_id FK, type, title, content, source_ref, timestamps, version                                     | FTS5 content/title；向量检索另行决策       |
+| memory_links      | id PK, source_id FK, target_id FK, relation, timestamps, version                                                  | source/target/relation 唯一                |
+| schedules         | id PK, workflow_id FK, rule, timezone, enabled, next_run_at, timestamps, version                                  | next_run_at 索引                           |
 
 ## 状态与事务
 

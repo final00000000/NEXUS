@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-window",
+  "description": "Only the main NEXUS window can access the basic Tauri runtime. No shell, HTTP or filesystem plugins are exposed.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

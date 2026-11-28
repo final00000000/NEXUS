@@ -57,7 +57,9 @@ PowerShell for the built-in terminal.
 
 - Each phase needs a plan, self-review, relevant checks, documentation updates and a clear Git commit boundary.
 - Frontend commands: npm run dev, npm run build, npm run typecheck, npm test, npm run test:e2e.
+- End-to-end checks build production assets and start a dedicated preview on port 4173 with installed Edge; keep the default two workers for reliable desktop-browser startup.
 - Desktop commands: npm run tauri:dev, npm run tauri:build. Rust checks run via cargo fmt --check and cargo test in src-tauri.
+- Desktop scripts add the current user's .cargo/bin to the child PATH. rust-toolchain.toml pins the verified toolchain; README.md contains Windows prerequisites and output locations.
 - Commit exact dependency versions and lock files. Do not upgrade major versions without compatibility checks.
 - Verify 1366x768 layouts, keyboard focus, loading/empty/error states, persistence and demo isolation.
 - Report what changed, what was verified, and any checks that could not be run. Do not claim unperformed checks passed.
