@@ -7,10 +7,11 @@ export class BrowserWorkspaceRepository implements WorkspaceRepository {
   constructor(private storage: Storage) {}
   async load(): Promise<WorkspaceLoad> {
     const raw = this.storage.getItem(STORAGE_KEY)
-    if (raw === null) return { snapshot: null }
+    if (raw === null && this.storage.getItem(`${STORAGE_KEY}.backup`) === null)
+      return { snapshot: null }
     let decoded: unknown
     try {
-      decoded = JSON.parse(raw)
+      decoded = raw === null ? null : JSON.parse(raw)
     } catch {
       decoded = null
     }

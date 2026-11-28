@@ -190,6 +190,17 @@ export function AppShell({ children, onSearch }: { children: ReactNode; onSearch
           <div role="alert" className="error-banner">
             <AlertCircle size={16} />
             <span>{error}</span>
+            <Button
+              onClick={() => {
+                if (
+                  !useWorkspace.getState().workflowDirty ||
+                  window.confirm('画布修改尚未保存，确定重新载入吗？')
+                )
+                  window.location.reload()
+              }}
+            >
+              重新载入工作区
+            </Button>
           </div>
         )}
         {warning && (

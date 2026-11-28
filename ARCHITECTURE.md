@@ -30,6 +30,8 @@ scripts/               本地开发和环境检查
 
 页面 → store/domain → repository → platform adapter → Tauri commands → 本地存储。页面不直接调用文件系统、数据库或 invoke。Rust 拥有系统权限；浏览器预览不伪装为桌面运行时。
 
+Phase 1 审查修复增加 workspaceService 作为业务调用边界；Phase 2 数据流为页面/store → Service → typed IPC → Rust Service → Repository → SQLite。迁移完成后的具体实现以 docs/ARCHITECTURE.md 为准。
+
 ## Phase 1 存储契约
 
 WorkspaceSnapshot 包含 schemaVersion、revision、workspaceName、preferences、tasks、activities、workflow。业务实体包含 id、createdAt、updatedAt、version。任务只允许 draft / archived，无假的 queued/running。所有写入由 store 排队并在持久化成功后更新已保存状态，失败在界面反馈。

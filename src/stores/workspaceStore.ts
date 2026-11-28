@@ -11,7 +11,7 @@ import type {
   WorkspaceSnapshot,
 } from '../domain/types'
 import { createWorkspace, parseWorkspace, validateTask } from '../domain/workspace'
-import { workspaceRepository } from '../repositories/workspaceRepository'
+import { workspaceService } from '../services/workspaceService'
 import { getRuntimeInfo } from '../services/platform'
 
 interface State {
@@ -64,7 +64,7 @@ export function makeWorkspaceStore(
           snapshot.revision += 1
           parseWorkspace(snapshot)
           await repository.save(snapshot)
-          set({ snapshot, error: null })
+          set({ snapshot, error: null, warning: null })
           if (success) get().notify(success, 'success')
           return true
         } catch (error) {
@@ -201,4 +201,4 @@ export function makeWorkspaceStore(
     }
   })
 }
-export const useWorkspace = makeWorkspaceStore(workspaceRepository)
+export const useWorkspace = makeWorkspaceStore(workspaceService)

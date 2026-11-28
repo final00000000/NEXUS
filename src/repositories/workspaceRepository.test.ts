@@ -70,4 +70,11 @@ describe('browser preview storage', () => {
     await expect(repository.save({ ...snapshot, revision: 1 })).rejects.toThrow('其他标签页')
     expect((await repository.load()).snapshot?.revision).toBe(1)
   })
+  it('recovers backup when the main snapshot is missing', async () => {
+    const snapshot = createWorkspace()
+    snapshot.workspaceName = 'Preserved backup'
+    storage.setItem(`${STORAGE_KEY}.backup`, JSON.stringify(snapshot))
+    expect((await repository.load()).snapshot?.workspaceName).toBe('Preserved backup')
+    expect(storage.getItem(STORAGE_KEY)).toBeNull()
+  })
 })
