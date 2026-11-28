@@ -1,3 +1,4 @@
+pub mod database;
 mod storage;
 
 use serde::Serialize;
@@ -5,7 +6,7 @@ use std::sync::Mutex;
 use tauri::{Manager, State};
 
 struct AppState {
-    storage_lock: Mutex<()>,
+    database: Mutex<Option<database::Database>>,
     started_at: String,
 }
 
@@ -38,43 +39,84 @@ fn runtime_info(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<Run
     })
 }
 
-#[tauri::command]
-fn load_workspace(
-    app: tauri::AppHandle,
-    state: State<'_, AppState>,
-) -> Result<storage::LoadResult, String> {
-    let _guard = state
-        .storage_lock
+fn with_database<T>(
+    app: &tauri::AppHandle,
+    state: &AppState,
+    operation: impl FnOnce(&mut database::Database) -> Result<T, String>,
+) -> Result<T, String> {
+    let mut guard = state
+        .database
         .lock()
-        .map_err(|_| "存储锁异常，请重启应用。")?;
-    storage::load(&data_directory(&app)?)
+        .map_err(|_| "数据中心锁异常，请重启应用。")?;
+    if guard.is_none() {
+        *guard = Some(database::Database::open(&data_directory(app)?)?);
+    }
+    operation(guard.as_mut().ok_or("数据中心不可用。")?)
 }
 
 #[tauri::command]
-fn save_workspace(
+async fn load_workspace(app: tauri::AppHandle) -> Result<storage::LoadResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        with_database(&app, &app.state::<AppState>(), |db| db.load_workspace())
+    })
+    .await
+    .map_err(|_| "数据库任务异常退出。".to_owned())?
+}
+
+#[tauri::command]
+async fn save_workspace(app: tauri::AppHandle, snapshot: serde_json::Value) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        with_database(&app, &app.state::<AppState>(), |db| {
+            db.save_workspace(snapshot)
+        })
+    })
+    .await
+    .map_err(|_| "数据库任务异常退出。".to_owned())?
+}
+
+#[tauri::command]
+async fn data_request(
     app: tauri::AppHandle,
-    state: State<'_, AppState>,
-    snapshot: serde_json::Value,
-) -> Result<(), String> {
-    let _guard = state
-        .storage_lock
-        .lock()
-        .map_err(|_| "存储锁异常，请重启应用。")?;
-    storage::save(&data_directory(&app)?, snapshot)
+    request: database::models::DataRequest,
+) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        with_database(&app, &app.state::<AppState>(), |db| db.request(request))
+    })
+    .await
+    .map_err(|_| "数据库任务异常退出。".to_owned())?
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .manage(AppState {
-            storage_lock: Mutex::new(()),
+            database: Mutex::new(None),
             started_at: chrono::Utc::now().to_rfc3339(),
         })
         .invoke_handler(tauri::generate_handler![
             runtime_info,
             load_workspace,
-            save_workspace
+            save_workspace,
+            data_request,
+            recovery_request
         ])
         .run(tauri::generate_context!())
         .expect("NEXUS desktop runtime could not start");
+}
+
+#[tauri::command]
+async fn recovery_request(
+    app: tauri::AppHandle,
+    request: database::models::RecoveryRequest,
+) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let guard = state.database.lock().map_err(|_| "数据中心锁异常。")?;
+        if guard.is_some() {
+            return Err("数据库已打开，请通过设置页面恢复。".into());
+        }
+        database::Database::recovery_request(&data_directory(&app)?, request)
+    })
+    .await
+    .map_err(|_| "恢复任务异常退出。".to_owned())?
 }

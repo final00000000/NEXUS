@@ -1,9 +1,10 @@
 use serde::Serialize;
 use serde_json::Value;
+#[cfg(test)]
+use std::io::Write;
 use std::{
     collections::HashSet,
     fs::{self, File},
-    io::Write,
     path::Path,
 };
 
@@ -14,8 +15,8 @@ const MAX_BYTES: u64 = 8 * 1024 * 1024;
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LoadResult {
-    snapshot: Option<Value>,
-    warning: Option<String>,
+    pub snapshot: Option<Value>,
+    pub warning: Option<String>,
 }
 
 fn bounded_text(value: &Value, limit: usize) -> bool {
@@ -27,7 +28,9 @@ fn bounded_text(value: &Value, limit: usize) -> bool {
 fn entity(value: &Value) -> bool {
     bounded_text(&value["id"], 128)
         && value["id"].as_str().is_some_and(|s| !s.is_empty())
-        && value["version"].as_u64().is_some_and(|v| v > 0)
+        && value["version"]
+            .as_u64()
+            .is_some_and(|v| v > 0 && v <= 9_007_199_254_740_991)
         && ["createdAt", "updatedAt"].iter().all(|key| {
             value[key]
                 .as_str()
@@ -44,7 +47,7 @@ fn unique(items: &[Value]) -> bool {
         == items.len()
 }
 
-fn validate(value: &Value) -> Result<(), String> {
+pub(crate) fn validate(value: &Value) -> Result<(), String> {
     if value["schemaVersion"].as_u64() != Some(1) {
         return Err("工作区版本不兼容，请使用匹配版本的 NEXUS。".into());
     }
@@ -55,7 +58,9 @@ fn validate(value: &Value) -> Result<(), String> {
     let nodes = workflow["nodes"].as_array().ok_or_else(fail)?;
     let edges = workflow["edges"].as_array().ok_or_else(fail)?;
     let preferences = &value["preferences"];
-    let valid = value["revision"].as_u64().is_some()
+    let valid = value["revision"]
+        .as_u64()
+        .is_some_and(|v| v <= 9_007_199_254_740_991)
         && bounded_text(&value["workspaceName"], 80)
         && value["workspaceName"]
             .as_str()
@@ -172,6 +177,7 @@ fn load_unlocked(directory: &Path) -> Result<LoadResult, String> {
     }
 }
 
+#[cfg(test)]
 fn atomic_write(directory: &Path, name: &str, bytes: &[u8]) -> Result<(), String> {
     let temporary = directory.join(format!("{name}.tmp"));
     let mut file = File::create(&temporary).map_err(|e| format!("无法创建临时文件：{e}"))?;
@@ -182,6 +188,7 @@ fn atomic_write(directory: &Path, name: &str, bytes: &[u8]) -> Result<(), String
     fs::rename(&temporary, directory.join(name)).map_err(|e| format!("工作区文件替换失败：{e}"))
 }
 
+#[cfg(test)]
 pub fn save(directory: &Path, snapshot: Value) -> Result<(), String> {
     validate(&snapshot)?;
     let data = serde_json::to_vec_pretty(&snapshot).map_err(|_| "工作区序列化失败。".to_owned())?;

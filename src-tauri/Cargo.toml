@@ -6,6 +6,13 @@ authors = ["NEXUS"]
 edition = "2021"
 rust-version = "1.89"
 
+[features]
+test-harness = []
+
+[[example]]
+name = "data_bridge"
+required-features = ["test-harness"]
+
 [lib]
 name = "nexus_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
@@ -18,6 +25,9 @@ tauri = { version = "=2.12.7", features = [] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 chrono = { version = "=0.4.45", default-features = false, features = ["clock"] }
+rusqlite = { version = "=0.43.0", features = ["bundled", "backup"] }
+uuid = { version = "=1.29.3", features = ["v4"] }
+sha2 = "=0.11.2"
 
 [dev-dependencies]
 tempfile = "=3.27.0"
