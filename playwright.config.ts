@@ -4,6 +4,7 @@ export default defineConfig({
   fullyParallel: true,
   workers: 2,
   timeout: 60000,
+  globalSetup: './tests/setup.ts',
   use: {
     channel: 'msedge',
     baseURL: 'http://127.0.0.1:4173',

@@ -1,5 +1,7 @@
 # Phase 0 / Phase 1 验证记录
 
+> 以下为 Phase 0/1 历史记录。2026-11-28 追加的 Phase 1 审查修复与 Phase 2 最终验收见 [PHASE2_IMPLEMENTATION.md](PHASE2_IMPLEMENTATION.md)：14 项前端测试、21 项 Rust 测试、8 项 E2E、严格 Clippy、生产构建和 Windows EXE/NSIS 构建通过。原生程序实际启动并完成 SQLite 导入与重启读取验证；原生点击自动化和安装/卸载不在已通过范围。
+
 日期：2026-11-28（Asia/Shanghai）。本文件只记录已实际执行的结果，待执行项目明确标记。
 
 ## 已完成
