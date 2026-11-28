@@ -16,6 +16,10 @@ export interface Entity {
   version: number
 }
 export interface Task extends Entity {
+  priority?: 'low' | 'normal' | 'high'
+  agentId?: string | null
+  startedAt?: string | null
+  finishedAt?: string | null
   title: string
   description: string
   target: 'unassigned' | 'codex' | 'gemini'
@@ -73,6 +77,8 @@ export interface WorkspaceRepository {
   save(snapshot: WorkspaceSnapshot): Promise<void>
 }
 export interface TaskInput {
+  priority?: Task['priority']
+  agentId?: string | null
   title: string
   description: string
   target: Task['target']

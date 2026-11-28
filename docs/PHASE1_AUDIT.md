@@ -22,3 +22,12 @@
 ## 修复边界
 
 A1/A2 采用局部修复；A3 通过统一数据服务、数据库迁移和事务实现解决。P2 进入 TECH_DEBT.md，不开展无关重构。
+
+## Phase 2 接入后的复审
+
+- A3 已实际解决：统一 Rust rusqlite 连接与事务、八类 Repository、规范化表、旧 JSON 安全导入。前端没有 SQL 或额外数据库机制。
+- 新接入任务表单曾因 Zustand selector 返回新空数组导致重复渲染，真实生产资源 E2E 捕获后修复为稳定订阅；全部旧页面测试恢复通过。
+- Windows 备份 sync_all 需可写句柄，测试捕获后修复；迁移/备份/恢复测试均已复验。
+- 增加启动故障恢复、缺失主库保护、实际 schema 校验、恢复失败回滚与备份超时，未绕过存储错误。
+- 没有为修复引入重构设计系统、模拟任务、真实 API 或 CLI。测试 bridge 仅在 test-harness feature 下构建。
+- 复审未发现未解决的 P0/P1；最终测试与原生验收范围见 PHASE2_IMPLEMENTATION.md。

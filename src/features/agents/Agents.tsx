@@ -10,6 +10,8 @@ import {
   TerminalSquare,
 } from 'lucide-react'
 import { demoAgents } from '../../data/demo'
+import { AgentManager } from './AgentManager'
+import { useData } from '../../stores/dataStore'
 import { useWorkspace } from '../../stores/workspaceStore'
 import {
   Badge,
@@ -22,6 +24,7 @@ import {
 } from '../../components/ui'
 export default function Agents() {
   const { demo, toggleDemo, navigate } = useWorkspace()
+  const overview = useData((s) => s.overview)
   const [query, setQuery] = useState('')
   const [detail, setDetail] = useState<(typeof demoAgents)[number] | null>(null)
   const [info, setInfo] = useState(false)
@@ -37,16 +40,16 @@ export default function Agents() {
         actions={
           <Button variant="primary" onClick={() => setInfo(true)}>
             <Plus size={16} />
-            接入 Agent
+            运行时接入说明
           </Button>
         }
       />
       <PhaseNotice phase={4}>
-        真实 CLI 与任务执行尚未接入。当前可以了解 Agent 结构与协作视图。
+        Agent 配置保存在本地 SQLite。真实 CLI 与任务执行将在 Phase 4 接入。
       </PhaseNotice>
       <div className="section-toolbar">
         <div className="tab-label">
-          全部 Agent <Badge>{agents.length}</Badge>
+          全部 Agent <Badge>{demo ? agents.length : (overview?.agents.length ?? 0)}</Badge>
         </div>
         <div className="search-field">
           <Search size={16} />
@@ -58,7 +61,9 @@ export default function Agents() {
           />
         </div>
       </div>
-      {agents.length ? (
+      {!demo ? (
+        <AgentManager query={query} />
+      ) : agents.length ? (
         <div className="agent-grid">
           {agents.map((agent) => (
             <button className="agent-card panel" key={agent.id} onClick={() => setDetail(agent)}>

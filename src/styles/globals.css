@@ -2986,3 +2986,111 @@ kbd {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
+/* Phase 2 records use the existing surface, spacing and type tokens. */
+.data-records {
+  display: grid;
+}
+.data-record,
+.backup-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+.data-record > div:first-child,
+.backup-row > div:first-child {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.data-record small,
+.backup-row small {
+  display: block;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.data-record code,
+.backup-row code {
+  display: block;
+  font-size: 11px;
+  margin-top: 7px;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.record-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.agent-card .record-actions {
+  margin-top: 20px;
+}
+.checkbox-label {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+}
+.checkbox-label input {
+  width: 16px;
+  height: 16px;
+}
+.backup-panel {
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+.backup-list {
+  max-height: 320px;
+  overflow-y: auto;
+}
+.backup-row {
+  flex-wrap: wrap;
+}
+.backup-row > div:first-child {
+  flex-basis: 50%;
+}
+.backup-row code {
+  max-width: 100%;
+}
+.message-history {
+  max-height: 300px;
+  overflow-y: auto;
+}
+.message-record {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.message-record > small {
+  color: var(--muted);
+  margin-left: 12px;
+}
+.message-record > p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.history-picker {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 13px;
+}
+.history-picker select {
+  min-width: 220px;
+  max-width: 100%;
+}
+.startup:has(.backup-panel) {
+  max-width: 850px;
+  margin-inline: auto;
+  height: auto;
+  min-height: 100vh;
+  padding: 48px 32px;
+}
+.modal .error-banner {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}

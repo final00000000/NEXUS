@@ -12,10 +12,14 @@ import {
   Sun,
 } from 'lucide-react'
 import { useWorkspace } from '../../stores/workspaceStore'
+import { useData } from '../../stores/dataStore'
+import { BackupPanel } from './BackupPanel'
+import { DataStatus } from '../../components/DataStatus'
 import { Badge, Button, PageHeader, SectionHeading, Switch } from '../../components/ui'
 export default function Settings() {
   const { snapshot, runtime, updatePreferences, renameWorkspace, saving, navigate } = useWorkspace()
   const [name, setName] = useState(snapshot.workspaceName)
+  const overview = useData((s) => s.overview)
   return (
     <div>
       <PageHeader
@@ -128,14 +132,15 @@ export default function Settings() {
                 <span>当前存储</span>
                 <strong>
                   {runtime?.mode === 'desktop'
-                    ? '应用目录 JSON · v1'
+                    ? 'SQLite · 应用专属持久目录'
                     : '浏览器 localStorage · 预览'}
                 </strong>
               </div>
               <div>
                 <span>数据版本</span>
                 <strong>
-                  Schema {snapshot.schemaVersion} / Revision {snapshot.revision}
+                  Schema {overview?.database.schemaVersion ?? snapshot.schemaVersion} / Revision{' '}
+                  {snapshot.revision}
                 </strong>
               </div>
               <div>
@@ -145,13 +150,15 @@ export default function Settings() {
             </div>
             <div className="storage-path">
               <FolderLock size={16} />
-              <code>{runtime?.dataPath}</code>
+              <code>{overview?.database.path ?? runtime?.dataPath}</code>
             </div>
             <p className="field-hint">
               {runtime?.mode === 'desktop'
-                ? '每次保存保留上一份有效备份。SQLite 数据中心与备份管理将在 Phase 2 交付。'
+                ? 'SQLite 事务提交后保存。原 JSON 在首次导入后保留，后续数据统一写入数据库。'
                 : '浏览器清理站点数据会删除预览草稿。桌面版本使用独立的应用数据目录。'}
             </p>
+            <DataStatus />
+            {runtime?.mode === 'desktop' && <BackupPanel />}
           </section>
         </div>
         <aside className="settings-aside">
@@ -178,7 +185,7 @@ export default function Settings() {
             <img src="/nexus.svg" alt="NEXUS" />
             <h2>NEXUS</h2>
             <p>Your personal AI control center.</p>
-            <Badge>v0.1.0 · Phase 1</Badge>
+            <Badge>v0.1.0 · Phase 2</Badge>
             <div>
               <Info size={14} />
               <span>Tauri 2 · React · Rust</span>

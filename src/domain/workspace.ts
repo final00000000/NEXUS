@@ -68,7 +68,9 @@ export function parseWorkspace(value: unknown): WorkspaceSnapshot {
         t.title.trim().length > 0 &&
         text(t.description, 2000) &&
         ['unassigned', 'codex', 'gemini'].includes(String(t.target)) &&
-        ['draft', 'archived'].includes(String(t.status)),
+        ['draft', 'archived'].includes(String(t.status)) &&
+        (t.priority === undefined || ['low', 'normal', 'high'].includes(String(t.priority))) &&
+        (t.agentId === undefined || t.agentId === null || text(t.agentId, 128)),
     ) &&
     Array.isArray(value.activities) &&
     value.activities.length <= 500 &&
@@ -115,6 +117,8 @@ export function validateTask(input: TaskInput): TaskInput {
   const title = input.title.trim()
   if (!title || title.length > 120) throw new Error('任务名称需要 1–120 个字符。')
   if (input.description.length > 2000) throw new Error('任务描述不能超过 2000 个字符。')
+  if (input.priority && !['low', 'normal', 'high'].includes(input.priority))
+    throw new Error('任务优先级无效。')
   return { ...input, title, description: input.description.trim() }
 }
 export function activitySeries(snapshot: WorkspaceSnapshot, days: number) {

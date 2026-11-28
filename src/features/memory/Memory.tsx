@@ -2,9 +2,12 @@ import { useState } from 'react'
 import { BookOpen, BrainCircuit, FileText, Network, Search, Sparkles } from 'lucide-react'
 import { useWorkspace } from '../../stores/workspaceStore'
 import { demoMemories } from '../../data/demo'
+import { Conversations } from './Conversations'
+import { useData } from '../../stores/dataStore'
 import { Badge, Button, EmptyState, Modal, PageHeader, PhaseNotice } from '../../components/ui'
 export default function Memory() {
   const { demo, toggleDemo } = useWorkspace()
+  const conversationCount = useData((s) => s.overview?.conversations.length ?? 0)
   const [category, setCategory] = useState('全部记忆')
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<(typeof demoMemories)[number] | null>(null)
@@ -42,7 +45,15 @@ export default function Memory() {
             >
               <item.icon size={17} />
               <span>{item.name}</span>
-              <small>{demo ? (item.name === '全部记忆' ? 3 : 1) : 0}</small>
+              <small>
+                {demo
+                  ? item.name === '全部记忆'
+                    ? 3
+                    : 1
+                  : ['全部记忆', '对话记录'].includes(item.name)
+                    ? conversationCount
+                    : 0}
+              </small>
             </button>
           ))}
           <div className="memory-aside-note">
@@ -67,7 +78,9 @@ export default function Memory() {
               />
             </div>
           </div>
-          {records.length ? (
+          {!demo && ['全部记忆', '对话记录'].includes(category) ? (
+            <Conversations query={query} />
+          ) : records.length ? (
             <div className="memory-records">
               {records.map((record) => (
                 <button

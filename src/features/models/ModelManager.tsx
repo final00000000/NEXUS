@@ -1,0 +1,189 @@
+import { useState } from 'react'
+import { Boxes, Plus } from 'lucide-react'
+import type { ModelConfig, ModelInput } from '../../domain/data'
+import { dataService } from '../../services/dataService'
+import { desktop } from '../../services/platform'
+import { useData } from '../../stores/dataStore'
+import { useWorkspace } from '../../stores/workspaceStore'
+import { Badge, Button, EmptyState, Modal, SectionHeading } from '../../components/ui'
+import { DataStatus } from '../../components/DataStatus'
+
+const blank: ModelInput = {
+  name: '',
+  provider: 'openai',
+  baseUrl: '',
+  modelName: '',
+  enabled: true,
+}
+export function ModelManager() {
+  const { overview, busy, mutate, error } = useData()
+  const demo = useWorkspace((s) => s.demo)
+  const [form, setForm] = useState<ModelInput | null>(null)
+  const [removing, setRemoving] = useState<ModelConfig | null>(null)
+  function edit(model: ModelConfig) {
+    const { id, version, name, provider, baseUrl, modelName, enabled } = model
+    setForm({ id, version, name, provider, baseUrl, modelName, enabled })
+  }
+  return (
+    <section className="panel section-space">
+      <SectionHeading
+        title="已配置模型"
+        subtitle="本地配置 · 连接与凭据服务待 Phase 3 接入"
+        action={
+          <Button disabled={!desktop || demo} onClick={() => setForm({ ...blank })}>
+            <Plus size={15} />
+            添加模型
+          </Button>
+        }
+      />
+      <DataStatus />
+      {overview?.models.length ? (
+        <div className="data-records">
+          {overview.models.map((model) => (
+            <div className="data-record" key={model.id}>
+              <div>
+                <strong>{model.name}</strong>
+                <small>
+                  {model.provider} · {model.modelName}
+                </small>
+                <code>{model.baseUrl}</code>
+              </div>
+              <Badge>{model.enabled ? '已启用 · 未连接' : '已禁用'}</Badge>
+              <div className="record-actions">
+                <Button disabled={demo} onClick={() => edit(model)}>
+                  编辑 {model.name}
+                </Button>
+                <Button disabled={demo || busy} variant="ghost" onClick={() => setRemoving(model)}>
+                  删除 {model.name}
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <EmptyState
+          compact
+          icon={Boxes}
+          title="还没有模型配置"
+          description="添加模型名称、协议和端点。当前不会发送网络请求或接收 API Key。"
+        />
+      )}
+      <Modal
+        open={!!form}
+        onClose={() => {
+          if (!busy) setForm(null)
+        }}
+        title={form?.id ? '编辑模型配置' : '添加模型配置'}
+        subtitle="仅保存非敏感配置，请勿在任何字段填写密钥。"
+      >
+        {form && (
+          <form
+            className="form-stack"
+            onSubmit={async (e) => {
+              e.preventDefault()
+              if (await mutate(() => dataService.saveModel(form), '模型配置已保存到 SQLite'))
+                setForm(null)
+            }}
+          >
+            <label>
+              配置名称
+              <input
+                required
+                maxLength={80}
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+              />
+            </label>
+            <label>
+              服务协议
+              <select
+                value={form.provider}
+                onChange={(e) =>
+                  setForm({ ...form, provider: e.target.value as ModelInput['provider'] })
+                }
+              >
+                <option value="openai">OpenAI Compatible</option>
+                <option value="gemini">Gemini</option>
+                <option value="custom">自定义</option>
+              </select>
+            </label>
+            <label>
+              Base URL
+              <input
+                required
+                type="url"
+                maxLength={2048}
+                placeholder="https://your-service.example/v1"
+                value={form.baseUrl}
+                onChange={(e) => setForm({ ...form, baseUrl: e.target.value })}
+              />
+            </label>
+            <label>
+              模型标识
+              <input
+                required
+                maxLength={120}
+                value={form.modelName}
+                onChange={(e) => setForm({ ...form, modelName: e.target.value })}
+              />
+            </label>
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                checked={form.enabled}
+                onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
+              />
+              启用此配置
+            </label>
+            {error && (
+              <p role="alert" className="error-banner">
+                {error}
+              </p>
+            )}
+            <div className="modal-footer">
+              <Button type="button" disabled={busy} onClick={() => setForm(null)}>
+                取消
+              </Button>
+              <Button variant="primary" disabled={busy} type="submit">
+                {busy ? '保存中…' : '保存模型'}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+      <Modal
+        open={!!removing}
+        onClose={() => setRemoving(null)}
+        title="删除模型配置"
+        subtitle={`确认删除「${removing?.name ?? ''}」？被 Agent 或调用历史引用的配置将受到保护。`}
+      >
+        {error && (
+          <div className="modal-body">
+            <p role="alert" className="error-banner">
+              {error}
+            </p>
+          </div>
+        )}
+        <div className="modal-footer">
+          <Button onClick={() => setRemoving(null)}>取消</Button>
+          <Button
+            variant="danger"
+            disabled={busy}
+            onClick={async () => {
+              if (
+                removing &&
+                (await mutate(
+                  () => dataService.deleteModel(removing.id, removing.version),
+                  '模型配置已删除',
+                ))
+              )
+                setRemoving(null)
+            }}
+          >
+            确认删除模型
+          </Button>
+        </div>
+      </Modal>
+    </section>
+  )
+}

@@ -24,6 +24,8 @@ import {
   Zap,
 } from 'lucide-react'
 import { useWorkspace } from '../../stores/workspaceStore'
+import { useData } from '../../stores/dataStore'
+import { DataStatus } from '../../components/DataStatus'
 import { activitySeries } from '../../domain/workspace'
 import { demoTasks, demoUsage, demoTokenTotal } from '../../data/demo'
 import {
@@ -107,6 +109,7 @@ function NexusOrbit() {
 }
 export function Dashboard({ onNewTask }: { onNewTask(): void }) {
   const { snapshot, runtime, demo, navigate, archiveTask, deleteTask, saving } = useWorkspace()
+  const overview = useData((s) => s.overview)
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
   const [deleteId, setDeleteId] = useState<string | null>(null)
@@ -123,9 +126,11 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
     {
       label: '在线 AGENT',
       value: demo ? '3' : '0',
-      suffix: demo ? '/ 3' : '/ 0',
+      suffix: demo ? '/ 3' : `/ ${overview?.agents.length ?? 0}`,
       icon: Bot,
-      detail: demo ? '示例 · 3 个协作角色' : '等待接入你的第一个 Agent',
+      detail: demo
+        ? '示例 · 3 个协作角色'
+        : `${overview?.agents.length ?? 0} 个本地配置 · 运行时待接入`,
       accent: 'purple',
     },
     {
@@ -138,10 +143,14 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
     },
     {
       label: 'TOKEN 消耗',
-      value: demo ? demoTokenTotal.toFixed(1) : '0',
+      value: demo
+        ? demoTokenTotal.toFixed(1)
+        : String((overview?.analytics.inputTokens ?? 0) + (overview?.analytics.outputTokens ?? 0)),
       suffix: demo ? 'k' : '',
       icon: Zap,
-      detail: demo ? '示例 · 本周累计' : '尚未发生模型调用',
+      detail: demo
+        ? '示例 · 本周累计'
+        : `近 ${useData.getState().days} 天 · ${overview?.analytics.calls ?? 0} 次调用`,
       accent: 'amber',
     },
     {
@@ -179,6 +188,7 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
           </>
         }
       />
+      <DataStatus />
       <section className="welcome-panel">
         <div className="welcome-copy">
           <div className="welcome-kicker">
@@ -279,11 +289,13 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
           </div>
           <div className="system-row">
             <span>数据存储</span>
-            <strong>{runtime?.mode === 'desktop' ? '本地文件 · v1' : '浏览器本地存储'}</strong>
+            <strong>
+              {runtime?.mode === 'desktop' ? 'SQLite · 本地数据中心' : '浏览器本地存储'}
+            </strong>
           </div>
           <div className="system-row">
             <span>模型服务</span>
-            <Badge>尚未接入</Badge>
+            <Badge>{overview?.models.length ?? 0} 个配置 · 未连接</Badge>
           </div>
           <div className="system-foot">
             <FolderOpen size={14} />

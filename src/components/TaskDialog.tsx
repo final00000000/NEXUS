@@ -1,20 +1,28 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowRight, FilePlus2 } from 'lucide-react'
 import { useWorkspace } from '../stores/workspaceStore'
+import { useData } from '../stores/dataStore'
 import type { Task } from '../domain/types'
 import { Button, Modal } from './ui'
 export function TaskDialog({ open, onClose }: { open: boolean; onClose(): void }) {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [target, setTarget] = useState<Task['target']>('unassigned')
+  const [priority, setPriority] = useState<NonNullable<Task['priority']>>('normal')
+  const [agentId, setAgentId] = useState('')
+  const overview = useData((s) => s.overview)
+  const agents = overview?.agents ?? []
   const addTask = useWorkspace((s) => s.addTask)
   const saving = useWorkspace((s) => s.saving)
+  const error = useWorkspace((s) => s.error)
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (await addTask({ title, description, target })) {
+    if (await addTask({ title, description, target, priority, agentId: agentId || null })) {
       setTitle('')
       setDescription('')
       setTarget('unassigned')
+      setPriority('normal')
+      setAgentId('')
       onClose()
     }
   }
@@ -55,11 +63,40 @@ export function TaskDialog({ open, onClose }: { open: boolean; onClose(): void }
             <option value="gemini">Gemini CLI（待接入）</option>
           </select>
         </label>
+        <label>
+          优先级
+          <select
+            value={priority}
+            onChange={(e) => setPriority(e.target.value as NonNullable<Task['priority']>)}
+          >
+            <option value="low">低</option>
+            <option value="normal">普通</option>
+            <option value="high">高</option>
+          </select>
+        </label>
+        {!!agents.length && (
+          <label>
+            关联 Agent
+            <select value={agentId} onChange={(e) => setAgentId(e.target.value)}>
+              <option value="">稍后分配</option>
+              {agents.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="inline-note">
           <FilePlus2 size={16} />
           <span>草稿只保存在本地。真实执行将在 Phase 4 开启。</span>
         </div>
         <div className="modal-footer">
+          {error && (
+            <p role="alert" className="error-banner">
+              {error}
+            </p>
+          )}
           <Button type="button" onClick={onClose}>
             取消
           </Button>

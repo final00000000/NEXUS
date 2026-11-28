@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ChevronRight, Command, Plus, RotateCcw, Shield, TerminalSquare, X } from 'lucide-react'
 import { useWorkspace } from '../../stores/workspaceStore'
+import { TaskHistory } from './TaskHistory'
 import { Badge, Button, IconButton, PageHeader, PhaseNotice } from '../../components/ui'
 interface Session {
   id: string
@@ -130,6 +131,7 @@ export default function Terminal() {
           </button>
         </div>
       </section>
+      <TaskHistory />
       <div className="terminal-guides">
         <div>
           <Command size={19} />

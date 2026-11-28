@@ -14,6 +14,7 @@ import { CommandMenu } from '../components/CommandMenu'
 import { TaskDialog } from '../components/TaskDialog'
 import { Dashboard } from '../features/dashboard/Dashboard'
 import { Button, Modal } from '../components/ui'
+import { useData } from '../stores/dataStore'
 const Agents = lazy(() => import('../features/agents/Agents'))
 const Models = lazy(() => import('../features/models/Models'))
 const Terminal = lazy(() => import('../features/terminal/Terminal'))
@@ -49,6 +50,9 @@ function WorkspaceApp() {
   useEffect(() => {
     void initialize()
   }, [initialize])
+  useEffect(() => {
+    if (ready) void useData.getState().refresh()
+  }, [ready])
   useEffect(() => {
     document.documentElement.dataset.theme = snapshot.preferences.theme
     document.documentElement.dataset.motion = snapshot.preferences.reducedMotion

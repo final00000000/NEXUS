@@ -1,26 +1,17 @@
 import { useState } from 'react'
 import {
   ArrowRight,
-  Boxes,
   Check,
   Code2,
   Globe2,
   KeyRound,
   MessageSquare,
-  PlugZap,
   ShieldCheck,
   Sparkles,
   Zap,
 } from 'lucide-react'
-import {
-  Badge,
-  Button,
-  EmptyState,
-  Modal,
-  PageHeader,
-  PhaseNotice,
-  SectionHeading,
-} from '../../components/ui'
+import { Badge, Button, Modal, PageHeader, PhaseNotice, SectionHeading } from '../../components/ui'
+import { ModelManager } from './ModelManager'
 const providers = [
   {
     id: 'gemini',
@@ -91,25 +82,7 @@ export default function Models() {
           </section>
         ))}
       </div>
-      <section className="panel section-space">
-        <SectionHeading
-          title="已配置模型"
-          subtitle="模型、端点与能力集中管理"
-          action={<Boxes size={17} className="muted" />}
-        />
-        <div className="model-table-head">
-          <span>模型 / 服务</span>
-          <span>能力</span>
-          <span>调用次数</span>
-          <span>连接状态</span>
-        </div>
-        <EmptyState
-          compact
-          icon={PlugZap}
-          title="还没有连接模型"
-          description="安全凭据存储和真实连接测试准备完成后，即可在此添加模型。"
-        />
-      </section>
+      <ModelManager />
       <div className="feature-explainer">
         <div>
           <ShieldCheck size={20} />

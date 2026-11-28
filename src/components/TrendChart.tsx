@@ -10,11 +10,13 @@ export default function TrendChart({
   values,
   secondary,
   label = '本地活动',
+  secondaryLabel = '输出 Token',
 }: {
   labels: string[]
   values: number[]
   secondary?: number[]
   label?: string
+  secondaryLabel?: string
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const theme = useWorkspace((s) => s.snapshot.preferences.theme)
@@ -70,7 +72,7 @@ export default function TrendChart({
         ...(secondary
           ? [
               {
-                name: '示例 · 输出 Token (k)',
+                name: secondaryLabel,
                 type: 'line',
                 smooth: 0.35,
                 data: secondary,
@@ -88,7 +90,7 @@ export default function TrendChart({
       observer.disconnect()
       chart.dispose()
     }
-  }, [labels, values, secondary, label, theme, reduced])
+  }, [labels, values, secondary, label, secondaryLabel, theme, reduced])
   return (
     <div
       ref={ref}

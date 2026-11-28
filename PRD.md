@@ -4,7 +4,7 @@
 
 ## 当前交付范围
 
-只交付 Phase 0、Phase 1。提供可启动的 Windows Tauri 桌面应用和八个页面。真实功能包括导航、搜索入口、主题/侧栏设置、工作区任务草稿、活动记录、工作流画布草稿、真实运行环境读取、本地状态持久化。演示数据必须单独标记、可退出、不可写入真实数据。
+Phase 0、Phase 1 已交付。本轮追加 Phase 1 审查修复与 Phase 2 SQLite 本地数据中心，具体实现/验收见 docs/PHASE2_IMPLEMENTATION.md。保留可启动的 Windows Tauri 应用、八页布局、主题/导航、任务草稿、活动记录及工作流草稿。新增真实模型元数据、Agent 配置、会话消息、统计读取和备份恢复。演示数据必须单独标记、可退出、不可写入真实数据。
 
 不在本次范围：SQLite、真实 API 请求/密钥保存、CLI 进程、Agent 执行、任务调度、知识检索、定时自动化。不以等待动画或计时器伪装执行。
 
@@ -32,7 +32,7 @@
 
 ## 数据与安全
 
-桌面端 Phase 1 状态写入应用数据目录；浏览器预览使用独立 localStorage，并明确显示“浏览器预览”。演示切换只改变视图，真实工作区始终独立。Phase 1 不接收 API Key。后续凭据只由 Rust 写入操作系统凭据存储，前端只持有 secret reference / configured 状态。
+桌面端 Phase 2 使用应用数据目录内 SQLite，并安全导入原有 Phase 1 JSON；浏览器预览使用独立 localStorage，并明确显示“浏览器预览”。演示切换只改变视图，真实工作区始终独立。Phase 2 不接收 API Key。后续凭据只由 Rust 写入操作系统凭据存储，前端只持有 secret reference / configured 状态。
 
 ## Phase 1 验收
 

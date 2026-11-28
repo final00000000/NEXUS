@@ -3,12 +3,15 @@
 ## Project context
 
 - Workspace: `NEXUS`.
-- Product: a local-first AI desktop control center. Current scope is Phase 0 and Phase 1 only; see PRD.md and ROADMAP.md.
-- Stack: Tauri 2 / Rust, React / TypeScript / Vite, Tailwind, Framer Motion, ECharts, React Flow, Zustand. SQLite begins in Phase 2.
-- Read ARCHITECTURE.md before changing module boundaries and DATABASE.md before persistence changes.
+- Product: a local-first AI desktop control center. Phase 0/1 are delivered; current scope includes Phase 2 SQLite persistence. Phase 3+ requires its own implementation plan.
+- Stack: Tauri 2 / Rust, React / TypeScript / Vite, Tailwind, Framer Motion, ECharts, React Flow, Zustand, one rusqlite backend with bundled SQLite.
+- Read docs/ARCHITECTURE.md before changing module boundaries and docs/DATABASE.md before persistence changes. Root documents are entry points.
 - Keep pages, domain rules, stores, repositories and system adapters separate. Never put all application logic in App.tsx.
 - Keep demo fixtures separate from real persisted state. Never simulate execution with timers or present sample metrics as real results.
-- Phase 1 must not accept API keys. Future secrets belong in the Rust OS credential service, never in frontend code, logs or plaintext database fields.
+- Phase 2 must not accept API keys. Future secrets belong in the Rust OS credential service; model_configs only reserves credential_ref. No key fields in frontend state, logs or ordinary SQLite tables.
+- Pages call Services/stores, Services call typed Repositories/IPC. All SQL lives in Rust database modules. Do not add a second SQL plugin or generic SQL/path IPC.
+- Preserve migration files after release; add new versions. Keep transactional writes, revision/version checks, foreign keys, legacy import protection, Backup API and failure recovery intact.
+- Never initialize over corrupt, future, unknown or recovery-pending data. Never copy an open WAL database as the sole backup method.
 
 ## Working in this workspace
 
@@ -58,6 +61,8 @@ PowerShell for the built-in terminal.
 - Each phase needs a plan, self-review, relevant checks, documentation updates and a clear Git commit boundary.
 - Frontend commands: npm run dev, npm run build, npm run typecheck, npm test, npm run test:e2e.
 - End-to-end checks build production assets and start a dedicated preview on port 4173 with installed Edge; keep the default two workers for reliable desktop-browser startup.
+- E2E global setup builds a feature-gated Rust data_bridge example. Integration tests substitute only the IPC transport and use actual SQLite repositories in marked test directories; do not enable this example in production.
+- Verify reopen persistence, v1→v2 migrations, rollback, backup/restore, corruption recovery and demo isolation after persistence changes. cargo clippy --locked --all-targets --features test-harness -- -D warnings is the strict Rust check.
 - Desktop commands: npm run tauri:dev, npm run tauri:build. Rust checks run via cargo fmt --check and cargo test in src-tauri.
 - Desktop scripts add the current user's .cargo/bin to the child PATH. rust-toolchain.toml pins the verified toolchain; README.md contains Windows prerequisites and output locations.
 - Commit exact dependency versions and lock files. Do not upgrade major versions without compatibility checks.

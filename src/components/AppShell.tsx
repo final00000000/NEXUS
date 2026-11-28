@@ -17,6 +17,9 @@ import {
 } from 'lucide-react'
 import { navigation } from '../app/navigation'
 import { useWorkspace } from '../stores/workspaceStore'
+import { useData } from '../stores/dataStore'
+import { BackupPanel } from '../features/settings/BackupPanel'
+import { desktop } from '../services/platform'
 import { Badge, Button, IconButton, formatTime } from './ui'
 export function AppShell({ children, onSearch }: { children: ReactNode; onSearch(): void }) {
   const {
@@ -34,6 +37,7 @@ export function AppShell({ children, onSearch }: { children: ReactNode; onSearch
     warning,
   } = useWorkspace()
   const [notifications, setNotifications] = useState(false)
+  const agentCount = useData((s) => s.overview?.agents.length ?? 0)
   const collapsed = snapshot.preferences.sidebarCollapsed
   const current = navigation.find((item) => item.id === page)!
   return (
@@ -80,7 +84,7 @@ export function AppShell({ children, onSearch }: { children: ReactNode; onSearch
                   >
                     <item.icon size={18} strokeWidth={1.7} />
                     <span>{item.name}</span>
-                    {item.id === 'agents' && <small>0</small>}
+                    {item.id === 'agents' && <small>{agentCount}</small>}
                     {page === item.id && <span className="nav-active-mark" />}
                   </button>
                 ))}
@@ -215,7 +219,7 @@ export function AppShell({ children, onSearch }: { children: ReactNode; onSearch
               <Sparkles size={12} /> Built for your next idea.
             </span>
             <span>
-              LOCAL WORKSPACE <i /> PHASE 01
+              LOCAL WORKSPACE <i /> PHASE 02
             </span>
           </footer>
         </main>
@@ -243,6 +247,7 @@ export function StartupError() {
       <p>{error}</p>
       <Button onClick={() => void initialize()}>重试载入</Button>
       <small>为保护已有数据，没有自动重置工作区。</small>
+      {desktop && <BackupPanel recovery />}
     </div>
   )
 }
