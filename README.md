@@ -7,7 +7,8 @@
 需要 Node >=22.12、npm、Rust（项目通过 rust-toolchain.toml 固定版本）、Visual Studio 2022 C++ Build Tools / Windows SDK 和 WebView2。
 
 ```powershell
-cd D:\myProject\NEXUS
+git clone https://github.com/final00000000/NEXUS.git
+cd NEXUS
 npm ci
 npm run tauri:dev
 ```
@@ -77,3 +78,4 @@ cargo clippy --locked --all-targets --features test-harness -- -D warnings
 - docs/PHASE-0-PLAN.md / docs/PHASE-1-PLAN.md：实施计划。
 - docs/VALIDATION.md：实际检查结果与已知限制。
 - AGENTS.md：后续开发协作规范。
+- CONTRIBUTING.md：提交身份、带图标的提交消息格式与仓库清理规范。

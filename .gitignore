@@ -11,3 +11,16 @@ artifacts/
 !.env.example
 .DS_Store
 *.tsbuildinfo
+
+# 本机数据库、事务文件与临时编辑文件不提交到仓库。
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite-*
+*.sqlite3-*
+*.db-*
+*.tmp
+*.swp
+*~
+Thumbs.db
+Desktop.ini
