@@ -68,6 +68,8 @@ pub(crate) fn validate(value: &Value) -> Result<(), String> {
         && matches!(preferences["theme"].as_str(), Some("dark" | "light"))
         && preferences["sidebarCollapsed"].is_boolean()
         && preferences["reducedMotion"].is_boolean()
+        && (preferences.get("locale").is_none()
+            || matches!(preferences["locale"].as_str(), Some("zh-CN" | "en-US")))
         && tasks.len() <= 10000
         && unique(tasks)
         && tasks.iter().all(|t| {

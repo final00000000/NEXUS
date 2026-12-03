@@ -1,5 +1,161 @@
 use super::*;
+use crate::model_runtime::{transport::Generated, CallInput, ModelOptions, ModelRequest};
 use serde_json::json;
+
+#[test]
+fn v2_upgrade_model_calls_options_restore_and_interruption() {
+    let root = tempfile::tempdir().unwrap();
+    let mut conn = Connection::open(root.path().join("nexus.sqlite")).unwrap();
+    migrations::create_v2(&mut conn);
+    let mut state = snapshot(8);
+    state["preferences"]["locale"] = json!("en-US");
+    workspace::write(&conn, &state).unwrap();
+    let mut config = model("Before upgrade");
+    config.provider = "custom".into();
+    let id = ModelRepository::save(&conn, &config).unwrap();
+    drop(conn);
+    let mut db = Database::open(root.path()).unwrap();
+    assert_eq!(db.info().unwrap().schema_version, 3);
+    assert_eq!(
+        db.load_workspace().unwrap().snapshot.unwrap()["preferences"]["locale"],
+        "en-US"
+    );
+    db.model_request(ModelRequest::Select {
+        model_id: id.clone(),
+    })
+    .unwrap();
+    db.model_request(ModelRequest::SaveOptions {
+        model_id: id.clone(),
+        version: 1,
+        options: ModelOptions {
+            max_output_tokens: 256,
+            system_prompt: "test context".into(),
+            supports_system: true,
+        },
+    })
+    .unwrap();
+    assert!(db
+        .model_request(ModelRequest::SaveOptions {
+            model_id: id.clone(),
+            version: 1,
+            options: ModelOptions::default()
+        })
+        .is_err());
+    let input = CallInput {
+        model_id: id.clone(),
+        kind: "generate".into(),
+        prompt: "private prompt not stored".into(),
+    };
+    let prepared = db.prepare_model_call(&input).unwrap();
+    db.finish_model_call(
+        &prepared.id,
+        &Ok(Generated {
+            text: "private output not stored".into(),
+            input_tokens: Some(10),
+            output_tokens: Some(4),
+        }),
+        400,
+    )
+    .unwrap();
+    assert!(db
+        .finish_model_call(&prepared.id, &Err("MODEL_NETWORK".into()), 10)
+        .is_err());
+    let missing = db.prepare_model_call(&input).unwrap();
+    db.finish_model_call(
+        &missing.id,
+        &Ok(Generated {
+            text: "no usage".into(),
+            input_tokens: None,
+            output_tokens: None,
+        }),
+        20,
+    )
+    .unwrap();
+    assert_eq!(db.overview(7).unwrap().analytics.calls, 2);
+    assert_eq!(db.overview(7).unwrap().analytics.unreported_calls, 1);
+    let backup = db.request(DataRequest::CreateBackup).unwrap();
+    let pending = db.prepare_model_call(&input).unwrap();
+    drop(db);
+    let mut db = Database::open(root.path()).unwrap();
+    let overview = db.model_request(ModelRequest::Overview).unwrap();
+    assert_eq!(overview["activeModelId"], id);
+    assert_eq!(overview["models"][0]["options"]["maxOutputTokens"], 256);
+    assert!(overview["calls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c["id"] == pending.id && c["status"] == "interrupted"));
+    assert!(!overview.to_string().contains("private prompt"));
+    db.request(DataRequest::RestoreBackup {
+        id: backup["id"].as_str().unwrap().into(),
+        confirmation: "RESTORE".into(),
+    })
+    .unwrap();
+    assert_eq!(
+        db.model_request(ModelRequest::Overview).unwrap()["calls"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(db.overview(7).unwrap().analytics.input_tokens, 10);
+}
+
+#[cfg(windows)]
+#[test]
+fn credentials_bound_to_endpoint_and_absent_from_sqlite_backup() {
+    use crate::model_runtime::credentials;
+    struct Cleanup(Vec<String>);
+    impl Drop for Cleanup {
+        fn drop(&mut self) {
+            for r in &self.0 {
+                let _ = credentials::delete(r);
+            }
+        }
+    }
+    let mut cleanup = Cleanup(vec![]);
+    let root = tempfile::tempdir().unwrap();
+    let mut db = Database::open(root.path()).unwrap();
+    db.save_workspace(snapshot(0)).unwrap();
+    let id = create_model(&mut db);
+    db.model_request(ModelRequest::SetCredential {
+        model_id: id.clone(),
+        version: 1,
+        secret: "nexus-unique-test-secret-not-real".into(),
+    })
+    .unwrap();
+    let configured = ModelRepository::list(&db.conn).unwrap().remove(0);
+    cleanup.0.push(configured.credential_ref.clone().unwrap());
+    assert!(
+        db.model_request(ModelRequest::Overview).unwrap()["models"][0]["configured"]
+            .as_bool()
+            .unwrap()
+    );
+    let backup = db.request(DataRequest::CreateBackup).unwrap();
+    let bytes = std::fs::read(
+        root.path()
+            .join("backups")
+            .join(backup["id"].as_str().unwrap()),
+    )
+    .unwrap();
+    let needle = b"nexus-unique-test-secret-not-real";
+    assert!(!bytes.windows(needle.len()).any(|w| w == needle));
+    let mut changed = model("New endpoint");
+    changed.id = Some(id.clone());
+    changed.version = Some(2);
+    changed.base_url = "https://changed.example/v1".into();
+    db.request(DataRequest::SaveModel(changed)).unwrap();
+    assert!(ModelRepository::list(&db.conn).unwrap()[0]
+        .credential_ref
+        .is_none());
+    assert!(db
+        .prepare_model_call(&CallInput {
+            model_id: id,
+            kind: "test".into(),
+            prompt: String::new()
+        })
+        .is_err());
+}
 fn snapshot(revision: i64) -> Value {
     json!({"schemaVersion":1,"revision":revision,"workspaceName":"SQLite workspace","preferences":{"theme":"dark","sidebarCollapsed":false,"reducedMotion":false},"tasks":[],"activities":[],"workflow":{"id":"default-workflow","name":"Flow","version":1,"createdAt":now(),"updatedAt":now(),"nodes":[],"edges":[]}})
 }
@@ -109,7 +265,7 @@ fn initialize_reopen_and_preserve_all_core_entities() {
             TaskLogRepository::list(&db.conn, "task-1").unwrap().len(),
             1
         );
-        assert_eq!(overview.database.schema_version, 2);
+        assert_eq!(overview.database.schema_version, 3);
     }
 }
 #[test]
@@ -121,7 +277,7 @@ fn upgrades_v1_preserving_rows_and_records_checksums() {
     ModelRepository::save(&conn, &model("Historical model")).unwrap();
     drop(conn);
     let db = Database::open(root.path()).unwrap();
-    assert_eq!(db.info().unwrap().schema_version, 2);
+    assert_eq!(db.info().unwrap().schema_version, 3);
     assert_eq!(
         db.load_workspace().unwrap().snapshot.unwrap()["revision"],
         4

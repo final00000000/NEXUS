@@ -1,4 +1,5 @@
 pub mod database;
+pub mod model_runtime;
 mod storage;
 
 use serde::Serialize;
@@ -8,6 +9,7 @@ use tauri::{Manager, State};
 struct AppState {
     database: Mutex<Option<database::Database>>,
     started_at: String,
+    model_gate: model_runtime::RuntimeGate,
 }
 
 #[derive(Serialize)]
@@ -80,6 +82,17 @@ async fn data_request(
     request: database::models::DataRequest,
 ) -> Result<serde_json::Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let _lease = if matches!(
+            &request,
+            database::models::DataRequest::SaveModel(_)
+                | database::models::DataRequest::DeleteModel { .. }
+                | database::models::DataRequest::RestoreBackup { .. }
+        ) {
+            Some(state.model_gate.acquire()?)
+        } else {
+            None
+        };
         with_database(&app, &app.state::<AppState>(), |db| db.request(request))
     })
     .await
@@ -92,16 +105,87 @@ pub fn run() {
         .manage(AppState {
             database: Mutex::new(None),
             started_at: chrono::Utc::now().to_rfc3339(),
+            model_gate: model_runtime::RuntimeGate::default(),
         })
         .invoke_handler(tauri::generate_handler![
             runtime_info,
             load_workspace,
             save_workspace,
             data_request,
-            recovery_request
+            recovery_request,
+            model_request,
+            model_call,
+            cancel_model_call
         ])
         .run(tauri::generate_context!())
         .expect("NEXUS desktop runtime could not start");
+}
+
+#[tauri::command]
+async fn model_request(
+    app: tauri::AppHandle,
+    request: model_runtime::ModelRequest,
+) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let _lease = if matches!(&request, model_runtime::ModelRequest::Overview) {
+            None
+        } else {
+            Some(state.model_gate.acquire()?)
+        };
+        with_database(&app, &state, |db| db.model_request(request))
+    })
+    .await
+    .map_err(|_| "MODEL_WORKER".to_owned())?
+}
+#[tauri::command]
+fn cancel_model_call(state: State<'_, AppState>) -> Result<(), String> {
+    state.model_gate.cancel()
+}
+#[tauri::command]
+async fn model_call(
+    app: tauri::AppHandle,
+    input: model_runtime::CallInput,
+) -> Result<model_runtime::CallResult, String> {
+    let gate = app.state::<AppState>().model_gate.clone();
+    let _lease = gate.acquire()?;
+    let cancel = gate.cancellation()?;
+    let prepare_app = app.clone();
+    let (prepared, input) = tauri::async_runtime::spawn_blocking(move || {
+        let prepared = with_database(&prepare_app, &prepare_app.state::<AppState>(), |db| {
+            db.prepare_model_call(&input)
+        })?;
+        Ok::<_, String>((prepared, input))
+    })
+    .await
+    .map_err(|_| "MODEL_WORKER")??;
+    let start = std::time::Instant::now();
+    let result = model_runtime::transport::generate(
+        &prepared.model,
+        &prepared.options,
+        &input,
+        prepared.secret,
+        cancel,
+    )
+    .await;
+    let duration = start.elapsed().as_millis().min(i64::MAX as u128) as i64;
+    let id = prepared.id;
+    tauri::async_runtime::spawn_blocking(move || {
+        with_database(&app, &app.state::<AppState>(), |db| {
+            db.finish_model_call(&id, &result, duration)
+        })
+        .map_err(|_| "MODEL_RECORD_FAILED: 调用已结束但记录保存失败，请勿直接重试以免重复计费。")?;
+        let generated = result?;
+        Ok(model_runtime::CallResult {
+            call_id: id,
+            text: generated.text,
+            input_tokens: generated.input_tokens,
+            output_tokens: generated.output_tokens,
+            duration_ms: duration,
+        })
+    })
+    .await
+    .map_err(|_| "MODEL_WORKER".to_owned())?
 }
 
 #[tauri::command]

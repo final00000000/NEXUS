@@ -64,6 +64,35 @@ fn main() {
             }
             let database = db.as_mut().ok_or("missing database")?;
             match name {
+                "model_request" => database.model_request(
+                    serde_json::from_value(args["request"].clone())
+                        .map_err(|_| "invalid model request")?,
+                ),
+                "model_call" => {
+                    let input: nexus_lib::model_runtime::CallInput =
+                        serde_json::from_value(args["input"].clone())
+                            .map_err(|_| "invalid model call")?;
+                    let prepared = database.prepare_model_call(&input)?;
+                    let (_tx, rx) = tokio::sync::watch::channel(false);
+                    let runtime = tokio::runtime::Builder::new_current_thread()
+                        .enable_all()
+                        .build()
+                        .map_err(|_| "runtime failed")?;
+                    let start = std::time::Instant::now();
+                    let result = runtime.block_on(nexus_lib::model_runtime::transport::generate(
+                        &prepared.model,
+                        &prepared.options,
+                        &input,
+                        prepared.secret,
+                        rx,
+                    ));
+                    let duration = start.elapsed().as_millis() as i64;
+                    database.finish_model_call(&prepared.id, &result, duration)?;
+                    let value = result?;
+                    Ok(
+                        json!({"callId":prepared.id,"text":value.text,"inputTokens":value.input_tokens,"outputTokens":value.output_tokens,"durationMs":duration}),
+                    )
+                }
                 "load_workspace" => serde_json::to_value(database.load_workspace()?)
                     .map_err(|_| "serialization failed".into()),
                 "save_workspace" => {

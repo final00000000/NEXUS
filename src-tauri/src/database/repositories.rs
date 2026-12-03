@@ -39,7 +39,15 @@ impl SettingsRepository {
             .transpose()
     }
     pub fn set(conn: &Connection, key: &str, value: &Value) -> Result<()> {
-        if !["workspaceName", "preferences", "autoBackup", "legacyImport"].contains(&key) {
+        if ![
+            "workspaceName",
+            "preferences",
+            "autoBackup",
+            "legacyImport",
+            "activeModelId",
+        ]
+        .contains(&key)
+        {
             return Err("VALIDATION: 设置键不在白名单。".into());
         }
         conn.execute("INSERT INTO app_settings(id,key,value,created_at,updated_at,version) VALUES(?1,?1,?2,?3,?3,1) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at,version=app_settings.version+1",params![key,value.to_string(),now()]).map_err(db_error)?;
@@ -74,6 +82,20 @@ impl ModelRepository {
         }
         let (id, create) = identity(&input.id, input.version)?;
         let stamp = now();
+        if !create {
+            let previous = Self::list(conn)?
+                .into_iter()
+                .find(|m| m.id == id)
+                .ok_or("CONFLICT: 模型不存在。")?;
+            // A credential is scoped to its endpoint. Never send it to an edited destination.
+            if previous.base_url != input.base_url.trim() || previous.provider != input.provider {
+                conn.execute(
+                    "UPDATE model_configs SET credential_ref=NULL WHERE id=?1 AND version=?2",
+                    params![id, input.version],
+                )
+                .map_err(db_error)?;
+            }
+        }
         if create {
             conn.execute("INSERT INTO model_configs(id,name,provider,base_url,model_name,enabled,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?7)", params![id,input.name.trim(),input.provider,input.base_url.trim(),input.model_name.trim(),input.enabled,stamp]).map_err(db_error)?;
         } else {
@@ -257,7 +279,7 @@ impl TokenUsageRepository {
         let today = chrono::Utc::now().date_naive();
         let start = (today - chrono::Duration::days(i64::from(days) - 1)).to_string();
         let end = (today + chrono::Duration::days(1)).to_string();
-        let mut result=conn.query_row("SELECT COUNT(*),COALESCE(SUM(input_tokens),0),COALESCE(SUM(output_tokens),0),AVG(success)*100.0,AVG(duration_ms) FROM token_usage WHERE created_at>=?1 AND created_at<?2",params![start,end],|r|Ok(AnalyticsSummary{calls:r.get(0)?,input_tokens:r.get(1)?,output_tokens:r.get(2)?,success_rate:r.get(3)?,average_duration_ms:r.get(4)?,trend:vec![],ranking:vec![]})).map_err(db_error)?;
+        let mut result=conn.query_row("SELECT COUNT(*),COALESCE(SUM(input_tokens),0),COALESCE(SUM(output_tokens),0),AVG(success)*100.0,AVG(duration_ms),COALESCE(SUM(1-usage_reported),0) FROM token_usage WHERE created_at>=?1 AND created_at<?2",params![start,end],|r|Ok(AnalyticsSummary{unreported_calls:r.get(5)?,calls:r.get(0)?,input_tokens:r.get(1)?,output_tokens:r.get(2)?,success_rate:r.get(3)?,average_duration_ms:r.get(4)?,trend:vec![],ranking:vec![]})).map_err(db_error)?;
         for offset in 0..days {
             let date = (today - chrono::Duration::days(i64::from(days - offset) - 1)).to_string();
             let (input,output)=conn.query_row("SELECT COALESCE(SUM(input_tokens),0),COALESCE(SUM(output_tokens),0) FROM token_usage WHERE substr(created_at,1,10)=?1",[&date],|r|Ok((r.get(0)?,r.get(1)?))).map_err(db_error)?;

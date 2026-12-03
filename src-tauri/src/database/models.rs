@@ -165,6 +165,7 @@ pub struct ModelRank {
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct AnalyticsSummary {
+    pub unreported_calls: i64,
     pub calls: i64,
     pub input_tokens: i64,
     pub output_tokens: i64,

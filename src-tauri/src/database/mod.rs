@@ -1,5 +1,6 @@
 mod backups;
 mod migrations;
+mod model_runtime;
 pub mod models;
 mod recovery;
 pub mod repositories;
@@ -122,6 +123,7 @@ impl Database {
             backups::create(&conn, root, "pre-migration")?;
         }
         migrations::migrate(&mut conn)?;
+        model_runtime::ModelRuntimeRepository::interrupted(&conn)?;
         conn.pragma_update(None, "journal_mode", "WAL")
             .map_err(db_error)?;
         conn.pragma_update(None, "synchronous", "FULL")
@@ -219,6 +221,7 @@ impl Database {
                     return Err(error);
                 }
                 self.warning = None;
+                model_runtime::ModelRuntimeRepository::interrupted(&self.conn)?;
                 Ok(json!({"restored":true}))
             }
             DataRequest::CheckIntegrity => {
