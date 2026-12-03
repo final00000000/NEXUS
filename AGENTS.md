@@ -3,12 +3,14 @@
 ## Project context
 
 - Workspace: `NEXUS`.
-- Product: a local-first AI desktop control center. Phase 0/1 are delivered; current scope includes Phase 2 SQLite persistence. Phase 3+ requires its own implementation plan.
+- 当前范围：Phase 0–2 已交付，本轮为 Phase 3 模型中心、中文默认与中英文切换、字体清晰度改进。Phase 4+ 需另立实施计划，禁止把 CLI 执行混入本阶段。
 - Stack: Tauri 2 / Rust, React / TypeScript / Vite, Tailwind, Framer Motion, ECharts, React Flow, Zustand, one rusqlite backend with bundled SQLite.
 - Read docs/ARCHITECTURE.md before changing module boundaries and docs/DATABASE.md before persistence changes. Root documents are entry points.
 - Keep pages, domain rules, stores, repositories and system adapters separate. Never put all application logic in App.tsx.
 - Keep demo fixtures separate from real persisted state. Never simulate execution with timers or present sample metrics as real results.
-- Phase 2 must not accept API keys. Future secrets belong in the Rust OS credential service; model_configs only reserves credential_ref. No key fields in frontend state, logs or ordinary SQLite tables.
+- 密钥只能通过非受控密码框临时提交给 Rust Windows 凭据服务，提交/关闭后清空；禁止进入 Zustand、SQLite、日志和备份。普通模型配置只含 credential_ref，凭据按模型 ID / 端点 / 协议绑定。更换端点不能沿用旧引用。
+- 模型请求使用独立 Rust 服务与 reqwest，HTTPS（本机回环可用 HTTP）、禁止重定向/自动重试、60 秒超时、2 MB 响应上限。数据库锁不得覆盖网络等待；配置变更/恢复必须遵守 RuntimeGate。不要为了测试调用用户付费模型。
+- 界面文案通过 src/i18n 词典，默认 zh-CN；语言偏好存入现有 preferences。插值和用户数据不翻译；新文案需补齐英文词典。
 - Pages call Services/stores, Services call typed Repositories/IPC. All SQL lives in Rust database modules. Do not add a second SQL plugin or generic SQL/path IPC.
 - Preserve migration files after release; add new versions. Keep transactional writes, revision/version checks, foreign keys, legacy import protection, Backup API and failure recovery intact.
 - Never initialize over corrupt, future, unknown or recovery-pending data. Never copy an open WAL database as the sole backup method.
@@ -62,7 +64,7 @@ PowerShell for the built-in terminal.
 - Frontend commands: npm run dev, npm run build, npm run typecheck, npm test, npm run test:e2e.
 - End-to-end checks build production assets and start a dedicated preview on port 4173 with installed Edge; keep the default two workers for reliable desktop-browser startup.
 - E2E global setup builds a feature-gated Rust data_bridge example. Integration tests substitute only the IPC transport and use actual SQLite repositories in marked test directories; do not enable this example in production.
-- Verify reopen persistence, v1→v2 migrations, rollback, backup/restore, corruption recovery and demo isolation after persistence changes. cargo clippy --locked --all-targets --features test-harness -- -D warnings is the strict Rust check.
+- 持久化修改后验证 v1/v2→v3 迁移、重启、回滚、备份恢复、损坏恢复及演示隔离。模型修改增加本机 HTTP 协议、超时/取消、凭据与用量测试。严格检查：cargo clippy --locked --all-targets --features test-harness -- -D warnings。
 - Desktop commands: npm run tauri:dev, npm run tauri:build. Rust checks run via cargo fmt --check and cargo test in src-tauri.
 - Desktop scripts add the current user's .cargo/bin to the child PATH. rust-toolchain.toml pins the verified toolchain; README.md contains Windows prerequisites and output locations.
 - Commit exact dependency versions and lock files. Do not upgrade major versions without compatibility checks.

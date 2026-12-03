@@ -1,5 +1,7 @@
 # Phase 0 / Phase 1 验证记录
 
+> 2026-12-03：当前 Phase 3 验收见 [PHASE3_IMPLEMENTATION.md](PHASE3_IMPLEMENTATION.md)。20 项前端测试、29 项 Rust 测试、10 项完整 E2E、TypeScript、Vite、严格 Clippy、格式检查和 Windows EXE/NSIS 构建通过。模型协议实测使用本机 HTTP 服务，Windows 系统凭据使用独立测试条目；未调用用户付费模型。
+
 > 以下为 Phase 0/1 历史记录。2026-11-28 追加的 Phase 1 审查修复与 Phase 2 最终验收见 [PHASE2_IMPLEMENTATION.md](PHASE2_IMPLEMENTATION.md)：14 项前端测试、21 项 Rust 测试、8 项 E2E、严格 Clippy、生产构建和 Windows EXE/NSIS 构建通过。原生程序实际启动并完成 SQLite 导入与重启读取验证；原生点击自动化和安装/卸载不在已通过范围。
 
 日期：2026-11-28（Asia/Shanghai）。本文件只记录已实际执行的结果，待执行项目明确标记。

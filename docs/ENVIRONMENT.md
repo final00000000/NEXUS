@@ -1,5 +1,7 @@
 # 开发环境核验
 
+2026-12-03 复核：`node scripts/desktop.mjs info` 确认 Windows 10.0.26200 x64、WebView2 158.0.4370.45、MSVC Build Tools 2022、Rust/Cargo 1.100.1、Node 26.5.0、npm 11.17.0 正常。Phase 3 生产构建与 NSIS 打包通过；沿用已经验证的 Tauri 2.12 组合，没有追逐新主版本。
+
 检查日期：2026-11-28（Asia/Shanghai）。目录：D:\myProject\NEXUS。初始只有 AGENTS.md，无 Git 仓库。
 
 | 项目               | 初始结果                        | 处理                                           |

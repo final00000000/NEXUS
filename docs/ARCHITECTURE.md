@@ -1,6 +1,6 @@
-# NEXUS 实际架构 · Phase 2
+# NEXUS 实际架构 · Phase 3
 
-更新：2026-11-28。本文是当前架构的唯一规范；根目录 ARCHITECTURE.md 为入口。Phase 0/1 设计系统、八页结构及草稿功能保留。
+更新：2026-12-03。本文是当前架构的唯一规范；根目录 ARCHITECTURE.md 为入口。既有八页布局、设计系统、草稿与 SQLite 数据层保留。
 
 ## 技术与边界
 
@@ -45,16 +45,16 @@ Tauri 2 / Rust、React 19 / TypeScript / Vite 7、Tailwind 4、Framer Motion 12�
 
 ## IPC 与错误处理
 
-命令仅有 `runtime_info`、`load_workspace`、`save_workspace`、`data_request`、`recovery_request`。DataRequest 是 Rust tagged enum，camelCase 字段，输入拒绝未知字段；TS DataContract 定义每个动作的输入输出。不接收任意 SQL 或任意文件路径。
+数据命令为 `runtime_info`、`load_workspace`、`save_workspace`、`data_request`、`recovery_request`；模型命令为 `model_request`、`model_call`、`cancel_model_call`。DataRequest/ModelRequest 是 Rust tagged enum，camelCase 字段，输入拒绝未知字段；TS DataContract/ModelContract 定义每个动作的输入输出。不接收任意 SQL 或任意文件路径。
 
 数据库操作在阻塞线程执行，UI 无同步磁盘阻塞。错误通过校验/冲突/外键/锁/磁盘/结构/完整性等可读消息返回；SQL、密钥、消息内容不写日志。页面显示加载态、空态、行内错误、toast 与刷新入口。启动失败有备份恢复面板，绝不自动清空数据库。
 
 ## 安全与阶段边界
 
-- Phase 2 只保存非敏感模型元数据，credential_ref 预留且当前为 NULL。没有 API Key 表单/命令，也没有凭据写入。Phase 3 才接 Rust OS 凭据服务与真实模型请求。
-- Base URL 必须 HTTP(S)，拒绝用户名、密码、查询参数和片段。自定义端点当前不会被调用。
+- Phase 3 凭据在 Windows Credential Manager 保存，密码框非受控，立即清空；SQLite 只保存按模型/协议/端点绑定的引用。接口不返回密钥；Rust 临时字符串使用 Zeroizing，HeaderValue 标为敏感，响应中的密钥原文替换为 [REDACTED]。
+- Base URL 配置拒绝用户名、密码、查询参数和片段；实际调用仅 HTTPS 或本机回环 HTTP。禁用重定向、代理和自动重试，10 秒连接超时、60 秒总超时、2 MB 响应限制。不返回上游错误正文或含 URL 的 reqwest 错误。
 - Agent 只有 offline/disabled；任务只支持 draft/archived。执行、命令、PTY、调度尚未接入。
-- task_logs/token_usage 写入口只供后续 Rust runtime 使用；WebView 只能读取。集成用量 fixture 仅进入带测试标记的独立目录。
+- task_logs 写入口仅供后续 CLI runtime；token_usage 由真实 Rust 模型调用完成事务写入，WebView 不能伪造统计。集成 fixture 仅进入带测试标记的独立目录。
 - 会话界面只保存用户手动记录，不伪造 assistant 回复或 Token 数。
 - 生产 CSP 限制到应用资源与 IPC；无 shell、HTTP 或通用文件权限插件。
 
@@ -66,4 +66,16 @@ Tauri 2 / Rust、React 19 / TypeScript / Vite 7、Tailwind 4、Framer Motion 12�
 
 保留 canvas/sidebar/surface/elevated 背景层级、8/12/16px 圆角、4px 间距基数、lucide 图标、紫色主操作/绿色正常/琥珀预览/红色错误。新增表单继续使用 Button、Modal、Badge、SectionHeading；列表限制滚动。1366×768 为验收基准。图表有 ResizeObserver/销毁，重页面懒加载，动效遵循系统及用户减少动效设置。
 
-已知容量限制及后续工作见 TECH_DEBT.md，不为 Phase 3/4 提前引入复杂运行时。
+文字优先 Microsoft YaHei UI / Microsoft YaHei / Segoe UI，正文 14px，小字至少 12px；由系统决定抗锯齿，不强制灰度平滑。Dashboard 入场只改变透明度，避免文字停留在变换图层。语言通过 React Context + 明确的词典调用，默认中文；设置持久化，历史快照无 locale 时兼容为中文，用户内容不翻译。
+
+## 模型服务
+
+`features/models → modelStore / modelService → modelRepository → Tauri → model_runtime / database::model_runtime`。沿用唯一 rusqlite 数据访问，不增加 HTTP/SQL 前端插件。新增 reqwest 0.13.5（沿用已有依赖版本、native-tls 使用系统证书）、tokio 1.52.3、windows-sys 0.61.2、zeroize 1.8.2，精确固定并实际编译。
+
+OpenAI 使用 Chat Completions；自定义兼容服务采用同协议，分别发送 max_completion_tokens / max_tokens。Gemini 使用 generateContent、x-goog-api-key、usageMetadata。当前仅文本请求，系统提示词支持可关闭，最大输出 Token 可设置，不声称支持流式、工具或多模态执行。
+
+调用先在短数据库锁内检查配置/凭据并创建 running 记录，释放锁后异步 HTTP，再短锁原子完成 model_calls/token_usage。RuntimeGate 在同一时间允许一个模型变更或调用，调用期间阻止模型配置变更、凭据操作和数据库恢复，普通工作区与统计读取仍可进行。watch 通知取消网络等待，RAII 在失败或退出时释放门闩。重启/恢复将遗留 running 标记 interrupted，不重发请求。
+
+请求与响应正文不写调用记录；工作台结果仅会话内存保留。用量采用服务原值，缺失显示未知；统计注明未完整报告调用数。中断记录因无法确认完成时间/费用，不追加伪造 token_usage。旧凭据版本保留供数据库备份引用使用，显式移除仅删除当前版本，跨设备恢复要求重新配置。
+
+已知容量限制及后续工作见 TECH_DEBT.md，Phase 4 CLI 执行尚未接入。
