@@ -1,3 +1,5 @@
+import { useI18n } from '../i18n'
+import { LanguageContext } from '../i18n'
 import {
   Component,
   Suspense,
@@ -22,6 +24,16 @@ const WorkflowPage = lazy(() => import('../features/workflow/WorkflowPage'))
 const Memory = lazy(() => import('../features/memory/Memory'))
 const Analytics = lazy(() => import('../features/analytics/Analytics'))
 const Settings = lazy(() => import('../features/settings/Settings'))
+function RenderFailure() {
+  const t = useI18n()
+  return (
+    <div className="startup">
+      <h1>{t('界面遇到了一点问题')}</h1>
+      <p>{t('已保存的数据不受影响。请重新载入界面。')}</p>
+      <Button onClick={() => window.location.reload()}>{t('重新载入')}</Button>
+    </div>
+  )
+}
 class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
   static getDerivedStateFromError() {
@@ -31,18 +43,12 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
     console.error('NEXUS render failure', error.name, info.componentStack)
   }
   render() {
-    return this.state.failed ? (
-      <div className="startup">
-        <h1>界面遇到了一点问题</h1>
-        <p>已保存的数据不受影响。请重新载入界面。</p>
-        <Button onClick={() => window.location.reload()}>重新载入</Button>
-      </div>
-    ) : (
-      this.props.children
-    )
+    return this.state.failed ? <RenderFailure /> : this.props.children
   }
 }
 function WorkspaceApp() {
+  const t = useI18n()
+
   const { initialize, ready, error, page, snapshot, pendingPage, resolveNavigation } =
     useWorkspace()
   const [commandOpen, setCommandOpen] = useState(false)
@@ -55,6 +61,7 @@ function WorkspaceApp() {
   }, [ready])
   useEffect(() => {
     document.documentElement.dataset.theme = snapshot.preferences.theme
+    document.documentElement.lang = snapshot.preferences.locale
     document.documentElement.dataset.motion = snapshot.preferences.reducedMotion
       ? 'reduced'
       : 'auto'
@@ -75,7 +82,7 @@ function WorkspaceApp() {
     ) : (
       <div className="startup">
         <img src="/nexus.svg" alt="" />
-        <p>正在打开你的工作空间…</p>
+        <p>{t('正在打开你的工作空间…')}</p>
         <div className="loading-line" />
       </div>
     )
@@ -92,7 +99,7 @@ function WorkspaceApp() {
   return (
     <MotionConfig reducedMotion={snapshot.preferences.reducedMotion ? 'always' : 'user'}>
       <AppShell onSearch={() => setCommandOpen(true)}>
-        <Suspense fallback={<div className="page-loading">正在载入模块…</div>}>
+        <Suspense fallback={<div className="page-loading">{t('正在载入模块…')}</div>}>
           {pages[page]}
         </Suspense>
       </AppShell>
@@ -105,15 +112,15 @@ function WorkspaceApp() {
       <Modal
         open={!!pendingPage}
         onClose={() => resolveNavigation(false)}
-        title="画布还有未保存的修改"
-        subtitle="离开会丢弃本次修改。可以返回画布保存后再继续。"
+        title={t('画布还有未保存的修改')}
+        subtitle={t('离开会丢弃本次修改。可以返回画布保存后再继续。')}
       >
         <div className="modal-footer">
           <Button variant="primary" onClick={() => resolveNavigation(false)}>
-            返回编辑
+            {t('返回编辑')}
           </Button>
           <Button variant="danger" onClick={() => resolveNavigation(true)}>
-            丢弃修改并离开
+            {t('丢弃修改并离开')}
           </Button>
         </div>
       </Modal>
@@ -121,9 +128,12 @@ function WorkspaceApp() {
   )
 }
 export function App() {
+  const locale = useWorkspace((s) => s.snapshot.preferences.locale ?? 'zh-CN')
   return (
-    <ErrorBoundary>
-      <WorkspaceApp />
-    </ErrorBoundary>
+    <LanguageContext value={locale}>
+      <ErrorBoundary>
+        <WorkspaceApp />
+      </ErrorBoundary>
+    </LanguageContext>
   )
 }

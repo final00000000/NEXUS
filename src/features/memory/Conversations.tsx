@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n'
 import { useEffect, useState } from 'react'
 import { MessageSquare, Plus } from 'lucide-react'
 import type { Conversation, ConversationInput, Message } from '../../domain/data'
@@ -8,6 +9,8 @@ import { Badge, Button, EmptyState, Modal, SectionHeading, formatTime } from '..
 import { DataStatus } from '../../components/DataStatus'
 
 export function Conversations({ query }: { query: string }) {
+  const t = useI18n()
+
   const { overview, busy, mutate, error } = useData()
   const [form, setForm] = useState<ConversationInput | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
@@ -56,12 +59,12 @@ export function Conversations({ query }: { query: string }) {
   return (
     <>
       <SectionHeading
-        title="本地会话"
-        subtitle="手动记录上下文，不会生成 AI 回复"
+        title={t('本地会话')}
+        subtitle={t('手动记录上下文，不会生成 AI 回复')}
         action={
           <Button disabled={!desktop} onClick={() => setForm({ title: '', agentId: null })}>
             <Plus size={15} />
-            新建会话
+            {t('新建会话')}
           </Button>
         }
       />
@@ -76,7 +79,9 @@ export function Conversations({ query }: { query: string }) {
                   <small>{formatTime(record.updatedAt)}</small>
                 </div>
                 <div className="record-actions">
-                  <Button onClick={() => setSelected(record.id)}>打开 {record.title}</Button>
+                  <Button onClick={() => setSelected(record.id)}>
+                    {t('打开')} {record.title}
+                  </Button>
                   <Button
                     onClick={() =>
                       setForm({
@@ -87,10 +92,10 @@ export function Conversations({ query }: { query: string }) {
                       })
                     }
                   >
-                    编辑 {record.title}
+                    {t('编辑')} {record.title}
                   </Button>
                   <Button variant="ghost" onClick={() => setRemoving(record)}>
-                    删除 {record.title}
+                    {t('删除')} {record.title}
                   </Button>
                 </div>
               </div>
@@ -100,8 +105,8 @@ export function Conversations({ query }: { query: string }) {
           <EmptyState
             compact
             icon={MessageSquare}
-            title="暂无本地会话"
-            description="保存会话和消息，作为后续模型调用与记忆检索的数据基础。"
+            title={t('暂无本地会话')}
+            description={t('保存会话和消息，作为后续模型调用与记忆检索的数据基础。')}
           />
         )}
       </section>
@@ -110,19 +115,19 @@ export function Conversations({ query }: { query: string }) {
         onClose={() => {
           if (!busy) setForm(null)
         }}
-        title={form?.id ? '编辑会话' : '新建会话'}
+        title={form?.id ? t('编辑会话') : t('新建会话')}
       >
         {form && (
           <form
             className="form-stack"
             onSubmit={async (e) => {
               e.preventDefault()
-              if (await mutate(() => dataService.saveConversation(form), '会话已保存'))
+              if (await mutate(() => dataService.saveConversation(form), t('会话已保存')))
                 setForm(null)
             }}
           >
             <label>
-              会话标题
+              {t('会话标题')}
               <input
                 required
                 maxLength={120}
@@ -131,12 +136,12 @@ export function Conversations({ query }: { query: string }) {
               />
             </label>
             <label>
-              关联 Agent
+              {t('关联 Agent')}
               <select
                 value={form.agentId ?? ''}
                 onChange={(e) => setForm({ ...form, agentId: e.target.value || null })}
               >
-                <option value="">暂不关联</option>
+                <option value="">{t('暂不关联')}</option>
                 {overview?.agents.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
@@ -146,15 +151,15 @@ export function Conversations({ query }: { query: string }) {
             </label>
             {error && (
               <p role="alert" className="error-banner">
-                {error}
+                {t(error)}
               </p>
             )}
             <div className="modal-footer">
               <Button type="button" onClick={() => setForm(null)}>
-                取消
+                {t('取消')}
               </Button>
               <Button type="submit" variant="primary" disabled={busy}>
-                保存会话
+                {t('保存会话')}
               </Button>
             </div>
           </form>
@@ -166,16 +171,16 @@ export function Conversations({ query }: { query: string }) {
         onClose={() => {
           if (!busy) setSelected(null)
         }}
-        title={conversation?.title ?? '会话消息'}
-        subtitle="本地记录 · 最近 500 条消息 · 当前没有 AI 连接"
+        title={conversation?.title ?? t('会话消息')}
+        subtitle={t('本地记录 · 最近 500 条消息 · 当前没有 AI 连接')}
       >
         <div className="modal-body message-history">
           {loading ? (
-            <p role="status">正在读取消息…</p>
+            <p role="status">{t('正在读取消息…')}</p>
           ) : messages.length ? (
             messages.map((message) => (
               <div className="message-record" key={message.id}>
-                <Badge>{message.role === 'user' ? '本地用户记录' : message.role}</Badge>
+                <Badge>{message.role === 'user' ? t('本地用户记录') : message.role}</Badge>
                 <small>{formatTime(message.createdAt)}</small>
                 <p>{message.content}</p>
                 <div className="record-actions">
@@ -186,15 +191,15 @@ export function Conversations({ query }: { query: string }) {
                       setContent(message.content)
                     }}
                   >
-                    编辑消息
+                    {t('编辑消息')}
                   </Button>
                   <Button
                     disabled={busy}
                     variant="ghost"
                     onClick={async () => {
                       if (
-                        window.confirm('确认删除这条本地消息？') &&
-                        (await mutate(() => dataService.deleteMessage(message.id), '消息已删除'))
+                        window.confirm(t('确认删除这条本地消息？')) &&
+                        (await mutate(() => dataService.deleteMessage(message.id), t('消息已删除')))
                       ) {
                         if (editing === message.id) {
                           setEditing(null)
@@ -204,13 +209,13 @@ export function Conversations({ query }: { query: string }) {
                       }
                     }}
                   >
-                    删除消息
+                    {t('删除消息')}
                   </Button>
                 </div>
               </div>
             ))
           ) : (
-            <p className="field-hint">暂无消息，可在下方保存第一条上下文。</p>
+            <p className="field-hint">{t('暂无消息，可在下方保存第一条上下文。')}</p>
           )}
         </div>
         <form
@@ -224,7 +229,7 @@ export function Conversations({ query }: { query: string }) {
                   editing
                     ? dataService.updateMessage(editing, content)
                     : dataService.addMessage(selected, content),
-                '消息已保存',
+                t('消息已保存'),
               )
             ) {
               setContent('')
@@ -234,7 +239,7 @@ export function Conversations({ query }: { query: string }) {
           }}
         >
           <label>
-            {editing ? '编辑本地消息' : '本地消息'}
+            {editing ? t('编辑本地消息') : t('本地消息')}
             <textarea
               required
               maxLength={16000}
@@ -257,11 +262,11 @@ export function Conversations({ query }: { query: string }) {
                   setContent('')
                 }}
               >
-                取消编辑
+                {t('取消编辑')}
               </Button>
             )}
             <Button type="submit" variant="primary" disabled={busy || !content.trim()}>
-              保存消息
+              {t('保存消息')}
             </Button>
           </div>
         </form>
@@ -269,12 +274,12 @@ export function Conversations({ query }: { query: string }) {
       <Modal
         open={!!removing}
         onClose={() => setRemoving(null)}
-        title="删除会话及消息"
-        subtitle={`确认删除「${removing?.title ?? ''}」及其所有本地消息？`}
+        title={t('删除会话及消息')}
+        subtitle={t('确认删除「{0}」及其所有本地消息？', [removing?.title ?? ''])}
       >
-        <div className="modal-body">{error && <p role="alert">{error}</p>}</div>
+        <div className="modal-body">{error && <p role="alert">{t(error)}</p>}</div>
         <div className="modal-footer">
-          <Button onClick={() => setRemoving(null)}>取消</Button>
+          <Button onClick={() => setRemoving(null)}>{t('取消')}</Button>
           <Button
             variant="danger"
             disabled={busy}
@@ -283,13 +288,13 @@ export function Conversations({ query }: { query: string }) {
                 removing &&
                 (await mutate(
                   () => dataService.deleteConversation(removing.id, removing.version),
-                  '会话及消息已删除',
+                  t('会话及消息已删除'),
                 ))
               )
                 setRemoving(null)
             }}
           >
-            确认删除会话
+            {t('确认删除会话')}
           </Button>
         </div>
       </Modal>

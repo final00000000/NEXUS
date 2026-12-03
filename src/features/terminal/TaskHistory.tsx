@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n'
 import { useEffect, useState } from 'react'
 import type { TaskLog } from '../../domain/data'
 import { dataService } from '../../services/dataService'
@@ -7,6 +8,8 @@ import { useWorkspace } from '../../stores/workspaceStore'
 import { Badge, SectionHeading, formatTime } from '../../components/ui'
 
 export function TaskHistory() {
+  const t = useI18n()
+
   const tasks = useWorkspace((s) => s.snapshot.tasks)
   const [taskId, setTaskId] = useState('')
   const [logs, setLogs] = useState<TaskLog[]>([])
@@ -35,11 +38,14 @@ export function TaskHistory() {
   }, [taskId])
   return (
     <section className="panel section-space">
-      <SectionHeading title="本地任务日志" subtitle="读取实际 task_logs 记录 · 最近 500 条" />
+      <SectionHeading
+        title={t('本地任务日志')}
+        subtitle={t('读取实际 task_logs 记录 · 最近 500 条')}
+      />
       <label className="history-picker">
-        选择任务
+        {t('选择任务')}
         <select disabled={!desktop} value={taskId} onChange={(e) => setTaskId(e.target.value)}>
-          <option value="">选择一个任务草稿</option>
+          <option value="">{t('选择一个任务草稿')}</option>
           {tasks.map((t) => (
             <option key={t.id} value={t.id}>
               {t.title}
@@ -49,11 +55,11 @@ export function TaskHistory() {
       </label>
       {error && (
         <p role="alert" className="error-banner">
-          {error}
+          {t(error)}
         </p>
       )}
       {loading ? (
-        <p role="status">正在读取日志…</p>
+        <p role="status">{t('正在读取日志…')}</p>
       ) : logs.length ? (
         <div className="data-records">
           {logs.map((log) => (
@@ -65,7 +71,7 @@ export function TaskHistory() {
           ))}
         </div>
       ) : (
-        <p className="field-hint">暂无执行日志。Phase 4 接入真实进程后由运行时写入。</p>
+        <p className="field-hint">{t('暂无执行日志。Phase 4 接入真实进程后由运行时写入。')}</p>
       )}
     </section>
   )

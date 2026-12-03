@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n'
 import { useState } from 'react'
 import {
   Check,
@@ -17,22 +18,24 @@ import { BackupPanel } from './BackupPanel'
 import { DataStatus } from '../../components/DataStatus'
 import { Badge, Button, PageHeader, SectionHeading, Switch } from '../../components/ui'
 export default function Settings() {
+  const t = useI18n()
+
   const { snapshot, runtime, updatePreferences, renameWorkspace, saving, navigate } = useWorkspace()
   const [name, setName] = useState(snapshot.workspaceName)
   const overview = useData((s) => s.overview)
   return (
     <div>
       <PageHeader
-        eyebrow="MAKE IT YOURS"
-        title="Settings"
-        description="一个符合你工作习惯的控制中心。"
+        eyebrow={t('MAKE IT YOURS')}
+        title={t('Settings')}
+        description={t('一个符合你工作习惯的控制中心。')}
       />
       <div className="settings-layout">
         <div className="settings-main">
           <section className="panel settings-section">
             <SectionHeading
-              title="工作区"
-              subtitle="属于你的本地数字空间"
+              title={t('工作区')}
+              subtitle={t('属于你的本地数字空间')}
               action={<Monitor size={18} className="muted" />}
             />
             <form
@@ -41,10 +44,10 @@ export default function Settings() {
                 void renameWorkspace(name)
               }}
             >
-              <label className="settings-label">工作区名称</label>
+              <label className="settings-label">{t('工作区名称')}</label>
               <div className="inline-form">
                 <input
-                  aria-label="工作区名称"
+                  aria-label={t('工作区名称')}
                   maxLength={80}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -54,22 +57,22 @@ export default function Settings() {
                   disabled={saving || !name.trim() || name === snapshot.workspaceName}
                 >
                   <Save size={14} />
-                  保存
+                  {t('保存')}
                 </Button>
               </div>
-              <p className="field-hint">显示在侧栏，随工作区状态保存在本地。</p>
+              <p className="field-hint">{t('显示在侧栏，随工作区状态保存在本地。')}</p>
             </form>
           </section>
           <section className="panel settings-section">
             <SectionHeading
-              title="外观"
-              subtitle="舒适、清晰、专注"
+              title={t('外观')}
+              subtitle={t('舒适、清晰、专注')}
               action={<Palette size={18} className="muted" />}
             />
             <div className="theme-options">
               {[
-                { id: 'dark', label: '深色', icon: Moon },
-                { id: 'light', label: '浅色', icon: Sun },
+                { id: 'dark', label: t('深色'), icon: Moon },
+                { id: 'light', label: t('浅色'), icon: Sun },
               ].map((theme) => (
                 <button
                   key={theme.id}
@@ -94,21 +97,39 @@ export default function Settings() {
             </div>
             <div className="setting-row">
               <div>
-                <strong>减少动态效果</strong>
-                <p>减少过渡动画，让界面更加安静。</p>
+                <strong>{t('界面语言')}</strong>
+                <p>{t('中文或英文，保存后立即生效。')}</p>
+              </div>
+              <select
+                aria-label={t('界面语言')}
+                className="locale-select"
+                disabled={saving}
+                value={snapshot.preferences.locale}
+                onChange={(e) =>
+                  void updatePreferences({ locale: e.target.value as 'zh-CN' | 'en-US' })
+                }
+              >
+                <option value="zh-CN">{t('简体中文')}</option>
+                <option value="en-US">English</option>
+              </select>
+            </div>
+            <div className="setting-row">
+              <div>
+                <strong>{t('减少动态效果')}</strong>
+                <p>{t('减少过渡动画，让界面更加安静。')}</p>
               </div>
               <Switch
                 checked={snapshot.preferences.reducedMotion}
                 onChange={() =>
                   void updatePreferences({ reducedMotion: !snapshot.preferences.reducedMotion })
                 }
-                label="减少动态效果"
+                label={t('减少动态效果')}
               />
             </div>
             <div className="setting-row">
               <div>
-                <strong>收起侧边栏</strong>
-                <p>为内容留出更多空间。</p>
+                <strong>{t('收起侧边栏')}</strong>
+                <p>{t('为内容留出更多空间。')}</p>
               </div>
               <Switch
                 checked={snapshot.preferences.sidebarCollapsed}
@@ -117,34 +138,34 @@ export default function Settings() {
                     sidebarCollapsed: !snapshot.preferences.sidebarCollapsed,
                   })
                 }
-                label="收起侧边栏设置"
+                label={t('收起侧边栏设置')}
               />
             </div>
           </section>
           <section className="panel settings-section">
             <SectionHeading
-              title="数据与存储"
-              subtitle="本地优先，持久保留"
+              title={t('数据与存储')}
+              subtitle={t('本地优先，持久保留')}
               action={<Database size={18} className="muted" />}
             />
             <div className="detail-list">
               <div>
-                <span>当前存储</span>
+                <span>{t('当前存储')}</span>
                 <strong>
                   {runtime?.mode === 'desktop'
-                    ? 'SQLite · 应用专属持久目录'
-                    : '浏览器 localStorage · 预览'}
+                    ? t('SQLite · 应用专属持久目录')
+                    : t('浏览器 localStorage · 预览')}
                 </strong>
               </div>
               <div>
-                <span>数据版本</span>
+                <span>{t('数据版本')}</span>
                 <strong>
                   Schema {overview?.database.schemaVersion ?? snapshot.schemaVersion} / Revision{' '}
                   {snapshot.revision}
                 </strong>
               </div>
               <div>
-                <span>真实任务草稿</span>
+                <span>{t('真实任务草稿')}</span>
                 <strong>{snapshot.tasks.length}</strong>
               </div>
             </div>
@@ -154,8 +175,8 @@ export default function Settings() {
             </div>
             <p className="field-hint">
               {runtime?.mode === 'desktop'
-                ? 'SQLite 事务提交后保存。原 JSON 在首次导入后保留，后续数据统一写入数据库。'
-                : '浏览器清理站点数据会删除预览草稿。桌面版本使用独立的应用数据目录。'}
+                ? t('SQLite 事务提交后保存。原 JSON 在首次导入后保留，后续数据统一写入数据库。')
+                : t('浏览器清理站点数据会删除预览草稿。桌面版本使用独立的应用数据目录。')}
             </p>
             <DataStatus />
             {runtime?.mode === 'desktop' && <BackupPanel />}
@@ -164,33 +185,33 @@ export default function Settings() {
         <aside className="settings-aside">
           <section className="panel">
             <SectionHeading
-              title="安全边界"
+              title={t('安全边界')}
               action={<ShieldCheck size={19} className="green-text" />}
             />
             <div className="security-check">
               <Check size={15} />
-              <span>当前版本不收集 API Key</span>
+              <span>{t('密钥保存在 Windows 凭据管理器')}</span>
             </div>
             <div className="security-check">
               <Check size={15} />
-              <span>没有开放任意命令执行</span>
+              <span>{t('没有开放任意命令执行')}</span>
             </div>
             <div className="security-check">
               <Check size={15} />
-              <span>演示数据与工作区隔离</span>
+              <span>{t('演示数据与工作区隔离')}</span>
             </div>
-            <Button onClick={() => navigate('models')}>查看模型接入方案</Button>
+            <Button onClick={() => navigate('models')}>{t('打开模型中心')}</Button>
           </section>
           <section className="panel about-panel">
             <img src="/nexus.svg" alt="NEXUS" />
             <h2>NEXUS</h2>
-            <p>Your personal AI control center.</p>
-            <Badge>v0.1.0 · Phase 2</Badge>
+            <p>{t('Your personal AI control center.')}</p>
+            <Badge>v0.1.0 · {t('第 3 阶段')}</Badge>
             <div>
               <Info size={14} />
               <span>Tauri 2 · React · Rust</span>
             </div>
-            <small>为想法提供空间，为行动连接智能。</small>
+            <small>{t('为想法提供空间，为行动连接智能。')}</small>
           </section>
         </aside>
       </div>

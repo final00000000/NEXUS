@@ -47,6 +47,7 @@ export interface WorkflowDraft extends Entity {
   edges: FlowEdge[]
 }
 export interface Preferences {
+  locale: 'zh-CN' | 'en-US'
   theme: Theme
   sidebarCollapsed: boolean
   reducedMotion: boolean

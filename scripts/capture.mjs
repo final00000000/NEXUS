@@ -14,15 +14,7 @@ await page.locator('.trend-chart canvas').waitFor()
 await page.screenshot({ path: 'artifacts/screenshots/dashboard-real.png' })
 await page.getByRole('button', { name: '探索演示视图' }).click()
 await page.screenshot({ path: 'artifacts/screenshots/dashboard-demo.png' })
-for (const name of [
-  'Agent Center',
-  'Model Hub',
-  'Terminal',
-  'Workflow',
-  'Memory',
-  'Analytics',
-  'Settings',
-]) {
+for (const name of ['智能体中心', '模型中心', '终端', '工作流', '长期记忆', '使用分析', '设置']) {
   await page.getByRole('button', { name, exact: true }).click()
   await page.getByRole('heading', { name, exact: true, level: 1 }).waitFor()
   await page.screenshot({
@@ -32,7 +24,7 @@ for (const name of [
 await page.getByRole('button', { name: '浅色', exact: true }).click()
 await page.locator('html[data-theme="light"]').waitFor()
 await page.setViewportSize({ width: 1366, height: 768 })
-await page.getByRole('button', { name: 'Dashboard', exact: true }).click()
+await page.getByRole('button', { name: '总控中心', exact: true }).click()
 await expect(page.locator('.page-content>div').first()).toHaveCSS('opacity', '1')
 await page.screenshot({ path: 'artifacts/screenshots/dashboard-light-1366.png' })
 await browser.close()

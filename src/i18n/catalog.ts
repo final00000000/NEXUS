@@ -1,0 +1,569 @@
+/** UI copy only. User-entered content is never passed through this catalog. */
+const bilingual = `
+第 {0} 阶段|Phase {0}
+有 {0} 次调用未报告完整用量；Token 合计仅包含已报告数量。|{0} calls did not report full usage; token totals include reported quantities only.
+Agent 节点|Agent node
+模型节点|Model node
+条件节点|Condition node
+工具节点|Tool node
+分配智能体任务|Assign agent tasks
+调用语言模型|Call a language model
+根据条件选择路径|Choose a conditional path
+调用外部能力|Call external capabilities
+智能体中心|Agent Center
+终端|Terminal
+工作流|Workflow
+长期记忆|Memory
+使用分析|Analytics
+设置|Settings
+智能体|Agent
+词元|Tokens
+模型操作正在进行，请等待结束或取消当前调用。|A model operation is in progress. Wait or cancel the current request.
+此模型已禁用，请先启用配置。|This model is disabled. Enable its configuration first.
+模型不存在，请刷新配置。|The model does not exist. Refresh configurations.
+配置已变更，请关闭面板后重新打开。|Configuration changed. Close and reopen the panel.
+端点必须使用 HTTPS；仅本机回环地址允许 HTTP。请勿填写账号、查询参数或片段。|Use HTTPS, or HTTP for loopback hosts only. Credentials, queries and fragments are not allowed in URLs.
+Gemini 模型标识只能包含字母、数字、点、短横线和下划线。|Gemini model identifiers allow letters, digits, dots, hyphens and underscores only.
+请输入 1–16000 个字符的提示词。|Enter a prompt of 1–16000 characters.
+输出上限需为 1–32768，系统提示词最多 8000 字符。|Output limit must be 1–32768; system prompt allows up to 8000 characters.
+请求超时，未自动重试。服务端可能已产生用量。|Request timed out without retrying. The provider may have incurred usage.
+网络连接失败，请检查端点、网络和系统证书。|Connection failed. Check the endpoint, network and system certificates.
+请求已取消。服务端可能继续处理并产生用量。|Request cancelled. The provider may continue processing and incur usage.
+应用退出时调用尚未结束，未自动重发。|The app exited during this call. It was not retried.
+当前没有可取消的请求。|There is no request to cancel.
+服务未返回文本，可能触发了内容限制或仅返回推理结果。|No text was returned. Content restrictions or reasoning-only output may apply.
+服务响应不是受支持的 JSON 格式。|The service returned an unsupported JSON response.
+服务响应超过 2 MB 限制。|The response exceeded the 2 MB limit.
+凭据不存在，请在此设备重新保存 API Key。|Credential missing. Save your API key again on this device.
+API Key 格式无效；仅接受不含空格的 ASCII 字符。|Invalid API key format. Only ASCII characters without spaces are accepted.
+凭据引用与模型端点不匹配，请重新配置。|Credential reference does not match the endpoint. Reconfigure it.
+无法读取 Windows 凭据管理器。|Cannot read Windows Credential Manager.
+无法保存到 Windows 凭据管理器。|Cannot save to Windows Credential Manager.
+无法删除 Windows 凭据。|Cannot delete the Windows credential.
+当前凭据服务仅支持 Windows。|The credential service currently supports Windows only.
+模型后台任务异常退出，请检查调用记录后重试。|Model background task failed. Check the call history before retrying.
+模型服务返回 HTTP {0}。请检查权限、模型标识和服务配额。|Model service returned HTTP {0}. Check permissions, model identifier and quota.
+模型调用需要 NEXUS 桌面版。|Model calls require the NEXUS desktop app.
+任务草稿已保存。执行能力将在 Phase 4 接入。|Task draft saved. Execution arrives in Phase 4.
+任务状态已保存|Task status saved
+任务已删除|Task deleted
+工作区设置已保存|Workspace settings saved
+画布草稿已保存；工作流执行将在 Phase 6 接入。|Canvas draft saved. Workflow execution arrives in Phase 6.
+界面遇到了一点问题|Something went wrong with the interface
+已保存的数据不受影响。请重新载入界面。|Saved data is unaffected. Reload the interface.
+重新载入|Reload
+运行时|Runtime
+未连接|Not connected
+下一步|Next step
+第 4 阶段 · 智能体运行时|Phase 4 · Agent Runtime
+桌面 / 本地|Desktop / Local
+浏览器 / 预览|Browser / Preview
+布局预览|Layout preview
+0 个进程|0 processes
+为你的工具保留一处专注空间。|A focused space for your tools.
+正在打开你的工作空间…|Opening your workspace…
+正在载入模块…|Loading module…
+画布还有未保存的修改|Unsaved canvas changes
+离开会丢弃本次修改。可以返回画布保存后再继续。|Leaving will discard these changes. Return to the canvas to save them first.
+返回编辑|Return to editor
+丢弃修改并离开|Discard and leave
+NEXUS 首页|NEXUS home
+工作区设置|Workspace settings
+本地工作空间|Local workspace
+主导航|Main navigation
+你的数据，留在你的设备|Your data stays on your device
+展开侧边栏|Expand sidebar
+收起侧边栏|Collapse sidebar
+搜索与快捷操作|Search and commands
+活动通知|Activity notifications
+工作区活动|Workspace activity
+关闭通知|Close notifications
+还没有本地活动。|No local activity yet.
+打开个人工作区设置|Open personal workspace settings
+本地桌面工作区|Local desktop workspace
+浏览器预览 · 数据仅保存在当前浏览器|Browser preview · Data stays in this browser
+正在保存…|Saving…
+存储异常|Storage error
+工作区已就绪|Workspace ready
+退出演示视图|Exit demo view
+探索演示视图|Explore demo view
+演示视图|Demo view
+标记为“示例”的指标和内容来自独立样例，不代表真实运行。|Items marked as samples are isolated demo data, not actual activity.
+返回真实工作区|Return to workspace
+画布修改尚未保存，确定重新载入吗？|Canvas changes are unsaved. Reload anyway?
+重新载入工作区|Reload workspace
+本地工作区|Local workspace
+第 3 阶段|Phase 3
+关闭提示|Dismiss notification
+工作区暂时无法载入|Workspace could not be loaded
+重试载入|Retry loading
+为保护已有数据，没有自动重置工作区。|Your workspace has not been reset, to protect existing data.
+跳转与操作|Navigate and act
+快速抵达你的工作空间|Find your workspace quickly
+搜索页面或操作…|Search pages or actions…
+搜索页面|Search pages
+创建任务草稿|Create task draft
+没有找到匹配的页面|No matching pages
+Tab 选择 · Enter 打开|Tab to select · Enter to open
+ESC 关闭|ESC to close
+浏览器布局预览 · 模型、Agent、会话与 SQLite 备份请在桌面版管理。|Browser layout preview · Manage models, agents, conversations and SQLite backups in the desktop app.
+刷新数据|Refresh data
+正在读取本地数据…|Loading local data…
+先捕捉想法，准备好后交给你的 Agent。|Capture the idea now and hand it to your agent when ready.
+任务名称|Task title
+例如：整理本周产品迭代计划|For example: Plan this week's product iteration
+任务描述|Task description
+描述目标、背景和预期结果…|Describe the goal, context and expected outcome…
+计划使用的工具|Planned tool
+稍后分配|Assign later
+Codex CLI（待接入）|Codex CLI (not connected)
+Gemini CLI（待接入）|Gemini CLI (not connected)
+优先级|Priority
+低|Low
+普通|Normal
+高|High
+关联 Agent|Linked agent
+草稿只保存在本地。真实执行将在 Phase 4 开启。|Drafts are saved locally. Execution arrives in Phase 4.
+取消|Cancel
+保存草稿|Save draft
+{0}趋势图：{1}|{0} trend: {1}
+关闭对话框|Close dialog
+本地 Agent 配置|Local agent configurations
+配置可持久保存；运行时尚未启动|Configurations persist locally; runtime is not started
+添加 Agent 配置|Add agent configuration
+已禁用|Disabled
+离线|Offline
+暂无描述|No description
+未关联模型|No linked model
+编辑|Edit
+删除|Delete
+没有匹配的本地 Agent|No matching local agents
+还没有 Agent 配置|No agent configurations yet
+保存角色、计划使用的 CLI 和关联模型，为后续执行做准备。|Save a role, planned CLI and linked model for future execution.
+编辑 Agent 配置|Edit agent configuration
+Agent 配置已保存到 SQLite|Agent configuration saved to SQLite
+Agent 名称|Agent name
+角色描述|Role description
+Agent 类型|Agent type
+自定义|Custom
+关联模型|Linked model
+暂不关联|None
+配置状态|Configuration status
+启用配置 · 离线|Enabled · Offline
+禁用配置|Disable configuration
+保存中…|Saving…
+保存 Agent|Save agent
+删除 Agent 配置|Delete agent configuration
+确认删除「{0}」？请先解除关联任务和会话。|Delete “{0}”? Unlink related tasks and conversations first.
+Agent 配置已删除|Agent configuration deleted
+确认删除 Agent|Confirm agent deletion
+为每一种想法，找到擅长它的智能伙伴。|Find the right intelligent partner for each idea.
+运行时接入说明|Runtime information
+Agent 配置保存在本地 SQLite。真实 CLI 与任务执行将在 Phase 4 接入。|Agent configurations are stored in local SQLite. CLI and task execution arrive in Phase 4.
+全部 Agent|All agents
+搜索 Agent…|Search agents…
+搜索 Agent|Search agents
+示例 · 只读|Sample · Read only
+查看角色详情|View role details
+没有匹配的 Agent|No matching agents
+你的 AI 团队，即将就位|Your AI team starts here
+Agent Runtime 将连接真实 CLI，处理任务、输出与进程生命周期。|Agent Runtime will connect real CLIs and manage tasks, output and process lifecycles.
+查看角色示例|View sample roles
+协作关系|Collaboration
+清晰的分工，连贯的上下文|Clear responsibilities, shared context
+示例架构|Sample architecture
+待 Phase 5 接入|Planned for Phase 5
+执行历史|Execution history
+真实执行产生后，结果将在这里汇总|Actual execution results will appear here
+还没有执行记录|No execution history yet
+尚未启动任何 Agent 进程。|No agent processes have been started.
+接入你的第一个 Agent|Connect your first agent
+真实运行时计划在 Phase 4 交付。|Runtime integration is planned for Phase 4.
+将支持 Codex CLI、Gemini CLI 的进程管理、实时输出、任务分配与终止。当前不会启动进程或读取 CLI 凭据。|Process management, live output, task assignment and termination for Codex CLI and Gemini CLI are planned. No CLI processes or credentials are accessed yet.
+可先查看终端工作台的布局。|You can preview the terminal workspace now.
+查看 Terminal|Open terminal
+{0} · 角色示例|{0} · Sample role
+Agent 详情|Agent details
+这是只读的界面示例，不是已接入的 Agent。|This is a read-only sample, not a connected agent.
+计划适配工具|Planned tool
+运行状态|Runtime status
+示例 · 未连接|Sample · Not connected
+实际执行记录|Actual execution records
+TOKEN 使用|Token usage
+示例 · 累计输入与输出|Sample · Total input and output
+{0} 次真实调用 · UTC 日期|{0} actual calls · UTC dates
+API 成功率|API success rate
+示例 · 124 次请求|Sample · 124 requests
+基于实际调用记录|Based on actual call records
+无请求，无法计算|No requests to calculate
+平均调用耗时|Average call duration
+示例 · 调用时长|Sample · Call duration
+依据模型调用记录|Based on model calls
+本地活动|Local activity
+真实 · 近 {0} 天|Actual · Last {0} days
+看见每次调用的价值，理解你的工作节奏。|Understand each call and your working rhythm.
+近|Last
+天|days
+示例|Sample
+Token 用量趋势 · 示例|Token usage trend · Sample
+Token 用量趋势|Token usage trend
+演示曲线，不计入真实统计|Demo trend, excluded from actual statistics
+SQLite token_usage · 按 UTC 日期聚合|SQLite token_usage · Aggregated by UTC date
+示例 · 输出 Token (k)|Sample · Output tokens (k)
+输出 Token|Output tokens
+示例 · 输入 Token (k)|Sample · Input tokens (k)
+输入 Token|Input tokens
+模型使用排行|Model usage ranking
+独立演示数据|Isolated demo data
+依据真实调用聚合|Aggregated from actual calls
+Gemini · 示例|Gemini · Sample
+OpenAI compatible · 示例|OpenAI compatible · Sample
+Custom · 示例|Custom · Sample
+次调用|calls
+还没有模型用量|No model usage yet
+真实模型接入后，这里会展示调用分布。|Usage distribution appears after actual model calls.
+数据来源|Data sources
+每个指标都有明确的来源|Every metric has an identified source
+真实本地数据|Actual local data
+模型调用与 Token|Model calls and tokens
+示例数据|Sample data
+SQLite 真实聚合|Actual SQLite aggregation
+Agent 执行耗时|Agent execution duration
+尚未接入|Not connected
+未发生的调用不会填充虚构统计。无请求时，成功率和平均耗时显示为“—”。|No fabricated statistics. Success rate and average duration show “—” when no calls exist.
+在线 AGENT|Online agents
+示例 · 3 个协作角色|Sample · 3 collaborating roles
+{0} 个本地配置 · 运行时待接入|{0} local configurations · Runtime pending
+执行中任务|Running tasks
+示例 · 12 个已完成|Sample · 12 completed
+{0} 个草稿已准备好|{0} drafts ready
+TOKEN 消耗|Tokens consumed
+示例 · 本周累计|Sample · This week
+近 {0} 天 · {1} 次调用|Last {0} days · {1} calls
+条|records
+真实工作区 · 最近 500 条内|Actual workspace · Latest 500 records
+总控中心|Dashboard
+一处掌握你的 Agent、任务与数字世界。|Your agents, tasks and digital world in one place.
+创建任务|Create task
+把想法，变成下一步|Turn an idea into your next step
+连接智能，保持专注。你的工作空间已准备就绪。|Connect intelligence and stay focused. Your workspace is ready.
+探索模型中心|Explore Model Hub
+本地优先|Local first
+桌面已连接|Desktop connected
+预览模式|Preview mode
+工作区指标|Workspace metrics
+Token 使用趋势|Token usage trend
+工作区脉搏|Workspace pulse
+独立示例数据 · 不计入真实用量|Isolated samples · Excluded from actual usage
+真实本地活动，记录每一次推进|Actual local activity, recording each step forward
+示例 · 近 7 天|Sample · Last 7 days
+近 7 天|Last 7 days
+条本地活动|local activities
+示例用量|Sample usage
+活动记录|Activity log
+图表载入中…|Loading chart…
+示例 · Token (k)|Sample · Tokens (k)
+系统概况|System overview
+从你的设备，实时读取|Read directly from your device
+本地状态已载入|Local state loaded
+运行环境|Environment
+Web · 浏览器预览|Web · Browser preview
+应用版本|App version
+数据存储|Data storage
+SQLite · 本地数据中心|SQLite · Local data center
+浏览器本地存储|Browser local storage
+模型服务|Model services
+个本地配置|local configurations
+所有草稿留在当前设备|All drafts stay on this device
+查看数据设置|View data settings
+最近任务 · 示例|Recent tasks · Sample
+任务工作台|Task workspace
+展示未来的任务执行体验|Preview the planned task execution experience
+给下一次执行，一个清晰的起点|A clear starting point for your next task
+新建草稿|New draft
+全部|All
+草稿|Draft
+已归档|Archived
+搜索任务|Search tasks
+搜索任务…|Search tasks…
+任务|Task
+状态|Status
+未分配|Unassigned
+归档 {0}|Archive {0}
+恢复 {0}|Restore {0}
+删除 {0}|Delete {0}
+显示前 20 条，请使用搜索缩小范围。|Showing the first 20 records. Search to narrow the list.
+没有匹配的任务|No matching tasks
+下一件有意思的事，从这里开始|Your next idea starts here
+试试其他关键词或筛选条件。|Try another keyword or filter.
+创建一个任务草稿，记录目标与上下文。|Create a task draft to capture the goal and context.
+创建第一个任务|Create your first task
+最近活动|Recent activity
+欢迎来到 NEXUS|Welcome to NEXUS
+创建草稿或保存设置后，真实操作会出现在这里。|Your actual actions appear here after creating drafts or saving settings.
+等待第一条活动|Waiting for your first activity
+打开终端工作台|Open terminal workspace
+设计一个工作流|Design a workflow
+好的工具，让你更接近想做的事。|Good tools bring you closer to what you want to do.
+认识 Agent Center|Explore Agent Center
+删除这个任务草稿？|Delete this task draft?
+此操作会删除本地草稿，活动记录仍会保留。|This deletes the local draft. Activity records are retained.
+确认删除|Confirm deletion
+本地会话|Local conversations
+手动记录上下文，不会生成 AI 回复|Manual context records, without AI replies
+新建会话|New conversation
+打开|Open
+暂无本地会话|No local conversations
+保存会话和消息，作为后续模型调用与记忆检索的数据基础。|Save conversations and messages for future model context and memory retrieval.
+编辑会话|Edit conversation
+会话已保存|Conversation saved
+会话标题|Conversation title
+保存会话|Save conversation
+会话消息|Conversation messages
+本地记录 · 最近 500 条消息 · 当前没有 AI 连接|Local records · Latest 500 messages · No AI replies in this view
+正在读取消息…|Loading messages…
+本地用户记录|Local user record
+编辑消息|Edit message
+确认删除这条本地消息？|Delete this local message?
+消息已删除|Message deleted
+删除消息|Delete message
+暂无消息，可在下方保存第一条上下文。|No messages yet. Save your first context note below.
+消息已保存|Message saved
+编辑本地消息|Edit local message
+本地消息|Local message
+取消编辑|Cancel editing
+保存消息|Save message
+删除会话及消息|Delete conversation and messages
+确认删除「{0}」及其所有本地消息？|Delete “{0}” and all its local messages?
+会话及消息已删除|Conversation and messages deleted
+确认删除会话|Confirm conversation deletion
+全部记忆|All memories
+让重要的想法留存，让每次对话更懂你。|Keep meaningful ideas and build context for future conversations.
+本地知识空间|Local knowledge space
+记忆检索、知识关联、编辑与删除将在 Phase 6 实现。当前示例为只读内容。|Memory retrieval, knowledge links and editing arrive in Phase 6. Current samples are read only.
+知识库|Knowledge base
+对话记录|Conversation records
+人物与事件|People and events
+记住值得记住的。|Keep what matters.
+连接尚未连接的。|Connect the missing pieces.
+搜索记忆、标签与内容…|Search memories, tags and content…
+搜索记忆|Search memories
+没有匹配的记忆|No matching memories
+为你的知识，留一个位置|A place for your knowledge
+未来的对话、研究与重要事件，将在这里积累成可检索的上下文。|Conversations, research and events will build searchable context here.
+查看记忆示例|View sample memories
+记忆详情|Memory details
+只读示例 · 不属于真实知识库|Read-only sample · Not part of your knowledge base
+已配置模型|Configured models
+本地配置 · Gemini 与 OpenAI 兼容协议|Local configurations · Gemini and OpenAI compatible protocols
+添加模型|Add model
+已启用|Enabled
+还没有模型配置|No model configurations yet
+添加模型名称、协议和端点，再在模型工作台配置凭据。|Add a model name, protocol and endpoint, then configure credentials in the model workspace.
+编辑模型配置|Edit model configuration
+添加模型配置|Add model configuration
+仅保存非敏感配置，请勿在任何字段填写密钥。|Only non-sensitive configuration belongs here. Do not enter keys in these fields.
+模型配置已保存到 SQLite|Model configuration saved to SQLite
+配置名称|Configuration name
+服务协议|Service protocol
+OpenAI 兼容协议|OpenAI compatible
+自定义 · OpenAI 兼容|Custom · OpenAI compatible
+模型标识|Model identifier
+启用此配置|Enable this configuration
+保存模型|Save model
+删除模型配置|Delete model configuration
+确认删除「{0}」？被 Agent 或调用历史引用的配置将受到保护。|Delete “{0}”? Configurations referenced by agents or call history are protected.
+模型配置已删除|Model configuration deleted
+确认删除模型|Confirm model deletion
+模型与连接|Models and connections
+模型中心|Model Hub
+安全连接模型，测试能力，查看每一次真实调用。|Connect models securely, test capabilities and inspect actual calls.
+刷新状态|Refresh status
+密钥保存在 Windows 凭据管理器。连接测试会发送简短请求，可能产生费用。|Keys are stored in Windows Credential Manager. Connection tests send a short request and may incur charges.
+模型工作台|Model workspace
+选择当前模型，配置凭据与文本生成能力|Select an active model and configure credentials and text generation
+凭据已配置|Credential configured
+未配置凭据 · 可匿名调用|No credential · Anonymous calls allowed
+需要配置凭据|Credential required
+当前模型|Active model
+设为当前|Set active
+凭据与能力|Credentials and capabilities
+先添加一个模型|Add a model first
+保存模型配置后，即可设置密钥并开始调用。|Save a configuration, then set a key and start calling the model.
+提示词|Prompt
+输入要发送给当前模型的内容…|Enter the content to send to the active model…
+尚未选择当前模型|No active model selected
+测试连接|Test connection
+正在请求…|Requesting…
+发送请求|Send request
+取消请求|Cancel request
+未知|Unknown
+仅发送当前提示词和已配置的系统提示词。响应只保留在本次界面；调用记录不保存提示词或响应正文。|Only the current prompt and configured system prompt are sent. Responses stay in this session; call records contain no prompt or response body.
+最近调用|Recent calls
+最近 100 条真实记录 · 未报告用量时显示未知|Latest 100 actual records · Unreported usage shows as unknown
+连接测试|Connection test
+文本生成|Text generation
+成功|Success
+失败|Failed
+已取消|Cancelled
+已中断|Interrupted
+请求中|Requesting
+还没有调用记录|No call records yet
+测试连接或发送请求后，这里会展示真实状态和服务报告的用量。|After a connection test or request, actual status and provider-reported usage appear here.
+仅写入系统凭据管理器|Saved only to the system credential store
+保存密钥|Save key
+移除当前密钥|Remove current key
+未配置凭据|No credential configured
+凭据不随数据库备份导出。更换端点后需重新设置；移除只删除当前引用，旧版本由 Windows 凭据管理器管理。|Credentials are not exported with database backups. Reconfigure after changing the endpoint. Removal affects the current reference; older versions remain in Windows Credential Manager.
+最大输出 Token|Maximum output tokens
+支持系统提示词|Supports system prompt
+系统提示词|System prompt
+当前支持文本输入输出。能力由你根据服务设置；不支持的参数会显示服务错误。|Text input and output are supported. Configure options for your provider; unsupported parameters produce service errors.
+关闭|Close
+保存能力设置|Save capabilities
+从本地备份恢复工作区|Restore workspace from a local backup
+数据库备份与恢复|Database backup and restore
+损坏原文件会保存在恢复保护目录中|Damaged originals are preserved in the recovery directory
+一致性备份 · 恢复前自动保护当前数据库|Consistent backups · Current database protected before restore
+完整备份已创建并校验|Full backup created and verified
+立即备份|Back up now
+备份列表已刷新|Backup list refreshed
+刷新备份|Refresh backups
+数据库结构、外键与工作区完整性检查通过|Database structure, foreign keys and workspace integrity checks passed
+检查完整性|Check integrity
+每日自动备份|Daily automatic backup
+启用后，在启动或写入时检查；每个 UTC 日保留一份一致备份。|Checked at startup or after writes. One consistent backup is retained per UTC day.
+自动备份设置已保存|Automatic backup setting saved
+关闭自动备份|Disable automatic backups
+开启自动备份|Enable automatic backups
+正在处理数据库，请稍候…|Processing database, please wait…
+时间不可用|Time unavailable
+校验通过|Verified
+无效文件|Invalid file
+恢复|Restore
+尚无备份。备份只存放于应用数据目录的 backups 文件夹。|No backups yet. Backups are stored in the app data directory's backups folder.
+确认恢复数据库|Confirm database restore
+恢复会替换当前所有本地业务数据。确认前请核对备份时间。|Restore replaces all current local data. Check the backup time before confirming.
+当前数据会先被保护；恢复完成后自动重新载入工作区。|Current data will be protected first. The workspace reloads after restoration.
+输入 RESTORE 确认|Type RESTORE to confirm
+正在恢复…|Restoring…
+确认恢复|Confirm restore
+一个符合你工作习惯的控制中心。|A control center that fits the way you work.
+工作区|Workspace
+属于你的本地数字空间|Your local digital space
+工作区名称|Workspace name
+保存|Save
+显示在侧栏，随工作区状态保存在本地。|Shown in the sidebar and saved locally with your workspace.
+外观|Appearance
+舒适、清晰、专注|Comfortable, clear and focused
+深色|Dark
+浅色|Light
+界面语言|Interface language
+中文或英文，保存后立即生效。|Chinese or English, applied immediately after saving.
+简体中文|简体中文
+减少动态效果|Reduce motion
+减少过渡动画，让界面更加安静。|Reduce transitions for a quieter interface.
+为内容留出更多空间。|Make more room for content.
+收起侧边栏设置|Collapse sidebar setting
+数据与存储|Data and storage
+本地优先，持久保留|Local first, durably stored
+当前存储|Current storage
+SQLite · 应用专属持久目录|SQLite · Dedicated app data directory
+浏览器 localStorage · 预览|Browser localStorage · Preview
+数据版本|Data version
+真实任务草稿|Actual task drafts
+SQLite 事务提交后保存。原 JSON 在首次导入后保留，后续数据统一写入数据库。|Saved by SQLite transactions. Original JSON is retained after initial import; subsequent data is stored in the database.
+浏览器清理站点数据会删除预览草稿。桌面版本使用独立的应用数据目录。|Clearing browser site data deletes preview drafts. The desktop app uses a separate app data directory.
+安全边界|Security boundaries
+密钥保存在 Windows 凭据管理器|Keys stored in Windows Credential Manager
+没有开放任意命令执行|No arbitrary command execution
+演示数据与工作区隔离|Demo data isolated from the workspace
+打开模型中心|Open Model Hub
+为想法提供空间，为行动连接智能。|Space for ideas. Intelligence for action.
+本地任务日志|Local task logs
+读取实际 task_logs 记录 · 最近 500 条|Actual task_logs records · Latest 500
+选择任务|Select task
+选择一个任务草稿|Select a task draft
+正在读取日志…|Loading logs…
+暂无执行日志。Phase 4 接入真实进程后由运行时写入。|No execution logs yet. The runtime will write them after Phase 4 process integration.
+最多打开 8 个终端布局标签。|Up to 8 terminal layout tabs can be opened.
+命令、上下文与输出，在同一个工作流中。|Commands, context and output in one workflow.
+新建标签|New tab
+当前为终端布局预览，不执行命令。真实 PTY、CLI 进程与流式输出将在 Phase 4 接入。|Terminal layout preview only; commands do not run. PTY, CLI processes and live output arrive in Phase 4.
+终端会话|Terminal sessions
+关闭 {0}|Close {0}
+添加终端标签|Add terminal tab
+未连接进程|No connected process
+终端工作台已准备好|Terminal workspace ready
+当前标签仅用于预览布局，没有启动 PowerShell 或其他进程。|This tab is a layout preview. No PowerShell or other process has started.
+终端命令输入（Phase 4 开放）|Terminal command input (Phase 4)
+命令执行将在真实终端接入后开放|Command execution becomes available with terminal integration
+所有标签已关闭|All tabs closed
+新建终端标签|New terminal tab
+当前没有运行中的进程，无需重启。|No processes are running; there is nothing to restart.
+进程状态|Process status
+CLI 就在这里|A home for your CLI
+预留 Codex CLI 与 Gemini CLI 接入|Prepared for Codex CLI and Gemini CLI
+明确的执行边界|Clear execution boundaries
+进程、权限与工作目录将独立管理|Processes, permissions and working directories will be managed separately
+单个画布最多 100 个节点。|A canvas supports up to 100 nodes.
+未命名工作流|Untitled workflow
+让每一步有序连接，把重复的事交给流程。|Connect each step and automate repetitive work.
+工作流运行将在 Phase 6 接入。当前可编辑和保存画布草稿。|Workflow execution arrives in Phase 6. Canvas drafts can be edited and saved now.
+运行说明|Execution information
+画布编辑与保存已可用；执行引擎尚未接入。离开页面前请保存草稿。|Canvas editing and saving are available. The execution engine is not connected yet. Save before leaving.
+构建你的流程|Build your workflow
+点击添加节点，拖动端点连接。|Click to add nodes and drag handles to connect them.
+选中节点后按 Delete 删除。拖动背景平移，滚轮缩放。|Select a node and press Delete to remove it. Drag the background to pan; scroll to zoom.
+工作流名称|Workflow name
+未保存|Unsaved
+已保存草稿|Draft saved
+节点 ·|nodes ·
+连接|connections
+从一个节点开始|Start with a node
+从左侧添加 Agent、模型、条件或工具节点。|Add an agent, model, condition or tool node from the left.
+`
+export const en: Record<string, string> = Object.fromEntries(
+  bilingual
+    .trim()
+    .split('\n')
+    .map((line) => {
+      const at = line.indexOf('|')
+      return [line.slice(0, at), line.slice(at + 1)]
+    }),
+)
+export const zh: Record<string, string> = {
+  'A TEAM THAT THINKS WITH YOU': '与你共同思考的团队',
+  'CONNECT IDEAS. DESIGN THE FLOW.': '连接想法，设计流程',
+  'YOUR TOOLS, ONE WORKSPACE': '工具齐备，专注一处',
+  'CONTEXT THAT STAYS WITH YOU': '让上下文持续积累',
+  COLLECTIONS: '分类',
+  'NODE LIBRARY': '节点库',
+  Dashboard: '总控中心',
+  'Agent Center': '智能体中心',
+  'Model Hub': '模型中心',
+  Terminal: '终端',
+  Workflow: '工作流',
+  Memory: '长期记忆',
+  Analytics: '使用分析',
+  Settings: '设置',
+  'CONTROL CENTER': '控制中心',
+  WORKSPACE: '工作区',
+  INTELLIGENCE: '智能空间',
+  SYSTEM: '系统',
+  'Local first': '本地优先',
+  Workspace: '工作区',
+  Desktop: '桌面版',
+  'Browser preview': '浏览器预览',
+  'Built for your next idea.': '为你的下一个想法而构建。',
+  'YOUR AI, IN SYNC': '智能协同，尽在掌握',
+  'YOUR LOCAL COMMAND CENTER': '你的本地控制中心',
+  AGENTS: '智能体',
+  MODELS: '模型',
+  WORKFLOWS: '工作流',
+  Ready: '已就绪',
+  'QUICK ACCESS': '快捷入口',
+  'MAKE IT YOURS': '按你的习惯设置',
+  'Your personal AI control center.': '你的个人 AI 控制中心。',
+  'UNDERSTAND YOUR AI WORKSPACE': '了解你的智能工作区',
+}

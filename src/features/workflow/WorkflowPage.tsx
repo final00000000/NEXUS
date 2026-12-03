@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   addEdge,
@@ -24,6 +25,8 @@ const kinds = [
 ] as const
 type CanvasNode = Node<{ label: string; kind: FlowNode['type'] }>
 export default function WorkflowPage() {
+  const t = useI18n()
+
   const { snapshot, saveWorkflow, saving, notify, setWorkflowDirty } = useWorkspace()
   const draft = snapshot.workflow
   const [name, setName] = useState(draft.name)
@@ -65,7 +68,7 @@ export default function WorkflowPage() {
   }, [dirty])
   function add(type: FlowNode['type'], label: string) {
     if (nodes.length >= 100) {
-      notify('单个画布最多 100 个节点。', 'error')
+      notify(t('单个画布最多 100 个节点。'), 'error')
       return
     }
     setNodes((items) => [
@@ -83,7 +86,7 @@ export default function WorkflowPage() {
     const savingRevision = editRevision.current
     const result = await saveWorkflow({
       ...draft,
-      name: name.trim() || '未命名工作流',
+      name: name.trim() || t('未命名工作流'),
       nodes: nodes.map((n) => ({
         id: n.id,
         type: n.data.kind,
@@ -101,52 +104,52 @@ export default function WorkflowPage() {
     <div>
       <PageHeader
         eyebrow="CONNECT IDEAS. DESIGN THE FLOW."
-        title="Workflow"
-        description="让每一步有序连接，把重复的事交给流程。"
+        title={t('Workflow')}
+        description={t('让每一步有序连接，把重复的事交给流程。')}
         actions={
           <>
             <Button
-              onClick={() => notify('工作流运行将在 Phase 6 接入。当前可编辑和保存画布草稿。')}
+              onClick={() => notify(t('工作流运行将在 Phase 6 接入。当前可编辑和保存画布草稿。'))}
             >
               <Play size={14} />
-              运行说明
+              {t('运行说明')}
             </Button>
             <Button variant="primary" onClick={() => void save()} disabled={saving}>
               <Save size={15} />
-              {saving ? '保存中…' : '保存草稿'}
+              {saving ? t('保存中…') : t('保存草稿')}
             </Button>
           </>
         }
       />
       <PhaseNotice phase={6}>
-        画布编辑与保存已可用；执行引擎尚未接入。离开页面前请保存草稿。
+        {t('画布编辑与保存已可用；执行引擎尚未接入。离开页面前请保存草稿。')}
       </PhaseNotice>
       <div className="workflow-editor">
         <aside className="node-palette">
-          <div className="eyebrow">NODE LIBRARY</div>
-          <h3>构建你的流程</h3>
-          <p>点击添加节点，拖动端点连接。</p>
+          <div className="eyebrow">{t('NODE LIBRARY')}</div>
+          <h3>{t('构建你的流程')}</h3>
+          <p>{t('点击添加节点，拖动端点连接。')}</p>
           {kinds.map((kind) => (
-            <button key={kind.type} onClick={() => add(kind.type, kind.name)}>
+            <button key={kind.type} onClick={() => add(kind.type, t(kind.name))}>
               <span className={`node-icon ${kind.type}`}>
                 <kind.icon size={18} />
               </span>
               <span>
-                {kind.name}
-                <small>{kind.description}</small>
+                {t(kind.name)}
+                <small>{t(kind.description)}</small>
               </span>
               <span className="node-plus">+</span>
             </button>
           ))}
           <div className="palette-tip">
             <MousePointer2 size={17} />
-            <span>选中节点后按 Delete 删除。拖动背景平移，滚轮缩放。</span>
+            <span>{t('选中节点后按 Delete 删除。拖动背景平移，滚轮缩放。')}</span>
           </div>
         </aside>
         <div className="canvas-container">
           <div className="canvas-heading">
             <input
-              aria-label="工作流名称"
+              aria-label={t('工作流名称')}
               maxLength={120}
               value={name}
               onChange={(e) => {
@@ -154,9 +157,12 @@ export default function WorkflowPage() {
                 markDirty()
               }}
             />
-            <Badge tone={dirty ? 'amber' : 'neutral'}>{dirty ? '未保存' : '已保存草稿'}</Badge>
+            <Badge tone={dirty ? 'amber' : 'neutral'}>
+              {dirty ? t('未保存') : t('已保存草稿')}
+            </Badge>
             <span>
-              {nodes.length} 节点 · {edges.length} 连接
+              {nodes.length} {t('节点 ·')}
+              {edges.length} {t('连接')}
             </span>
           </div>
           <div className="flow-canvas">
@@ -183,8 +189,8 @@ export default function WorkflowPage() {
               {!nodes.length && (
                 <div className="canvas-empty">
                   <GitBranch size={30} />
-                  <h3>从一个节点开始</h3>
-                  <p>从左侧添加 Agent、模型、条件或工具节点。</p>
+                  <h3>{t('从一个节点开始')}</h3>
+                  <p>{t('从左侧添加 Agent、模型、条件或工具节点。')}</p>
                 </div>
               )}
             </ReactFlow>

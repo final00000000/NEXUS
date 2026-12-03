@@ -5,14 +5,14 @@ test('all pages, navigation and layout at 1366 × 768', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { name: '总控中心', exact: true })).toBeVisible()
   for (const [nav, heading] of [
-    ['Agent Center', 'Agent Center'],
-    ['Model Hub', 'Model Hub'],
-    ['Terminal', 'Terminal'],
-    ['Workflow', 'Workflow'],
-    ['Memory', 'Memory'],
-    ['Analytics', 'Analytics'],
-    ['Settings', 'Settings'],
-    ['Dashboard', '总控中心'],
+    ['智能体中心', '智能体中心'],
+    ['模型中心', '模型中心'],
+    ['终端', '终端'],
+    ['工作流', '工作流'],
+    ['长期记忆', '长期记忆'],
+    ['使用分析', '使用分析'],
+    ['设置', '设置'],
+    ['总控中心', '总控中心'],
   ]) {
     await page.getByRole('button', { name: nav, exact: true }).click()
     await expect(page.getByRole('heading', { name: heading, exact: true, level: 1 })).toBeVisible()
@@ -25,12 +25,12 @@ test('all pages, navigation and layout at 1366 × 768', async ({ page }) => {
   await page.reload()
   await expect(page.locator('.sidebar-collapsed')).toBeVisible()
   await page.keyboard.press('Control+k')
-  await page.getByRole('textbox', { name: '搜索页面', exact: true }).fill('Memory')
+  await page.getByRole('textbox', { name: '搜索页面', exact: true }).fill('长期记忆')
   await page
     .getByRole('dialog')
-    .getByRole('button', { name: /Memory/ })
+    .getByRole('button', { name: /长期记忆/ })
     .click()
-  await expect(page.getByRole('heading', { name: 'Memory', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '长期记忆', level: 1 })).toBeVisible()
   expect(errors).toEqual([])
 })
 test('task persistence, demo isolation, archive and deletion', async ({ page }) => {
@@ -64,7 +64,7 @@ test('task persistence, demo isolation, archive and deletion', async ({ page }) 
 })
 test('theme, workspace name, canvas and terminal interactions', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.getByRole('button', { name: '设置', exact: true }).click()
   await page.getByRole('textbox', { name: '工作区名称', exact: true }).fill('Studio NEXUS')
   await page.getByRole('button', { name: '保存', exact: true }).click()
   await page.getByRole('button', { name: '浅色', exact: true }).click()
@@ -72,7 +72,7 @@ test('theme, workspace name, canvas and terminal interactions', async ({ page })
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   await expect(page.locator('.workspace-name')).toContainText('Studio NEXUS')
-  await page.getByRole('button', { name: 'Workflow', exact: true }).click()
+  await page.getByRole('button', { name: '工作流', exact: true }).click()
   await page.getByRole('button', { name: /Agent 节点/ }).click()
   await page.getByRole('button', { name: /模型节点/ }).click()
   await expect(page.locator('.react-flow__node')).toHaveCount(2)
@@ -80,10 +80,10 @@ test('theme, workspace name, canvas and terminal interactions', async ({ page })
   await page.getByRole('button', { name: '保存草稿', exact: true }).click()
   await expect(page.getByText('已保存草稿', { exact: true })).toBeVisible()
   await page.reload()
-  await page.getByRole('button', { name: 'Workflow', exact: true }).click()
+  await page.getByRole('button', { name: '工作流', exact: true }).click()
   await expect(page.locator('.react-flow__node')).toHaveCount(2)
   await expect(page.getByRole('textbox', { name: '工作流名称' })).toHaveValue('Review flow')
-  await page.getByRole('button', { name: 'Terminal', exact: true }).click()
+  await page.getByRole('button', { name: '终端', exact: true }).click()
   await page.getByRole('button', { name: '新建标签', exact: true }).click()
   await expect(page.getByRole('tab')).toHaveCount(2)
   await page.getByRole('button', { name: '关闭 PowerShell 2', exact: true }).click()
@@ -102,7 +102,7 @@ test('corruption fails safely without overwriting original', async ({ page }) =>
 })
 test('unsaved graph navigation is guarded and edges persist', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Workflow', exact: true }).click()
+  await page.getByRole('button', { name: '工作流', exact: true }).click()
   await page.getByRole('button', { name: /Agent 节点/ }).click()
   await page.getByRole('button', { name: /模型节点/ }).click()
   const source = await page.locator('.react-flow__node').nth(0).locator('.source').boundingBox()
@@ -113,13 +113,13 @@ test('unsaved graph navigation is guarded and edges persist', async ({ page }) =
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 10 })
   await page.mouse.up()
   await expect(page.locator('.react-flow__edge')).toHaveCount(1)
-  await page.getByRole('button', { name: 'Dashboard', exact: true }).click()
+  await page.getByRole('button', { name: '总控中心', exact: true }).click()
   await expect(page.getByRole('dialog', { name: '画布还有未保存的修改' })).toBeVisible()
   await page.getByRole('button', { name: '返回编辑', exact: true }).click()
   await page.getByRole('button', { name: '保存草稿', exact: true }).click()
   await expect(page.getByText('已保存草稿', { exact: true })).toBeVisible()
   await page.reload()
-  await page.getByRole('button', { name: 'Workflow', exact: true }).click()
+  await page.getByRole('button', { name: '工作流', exact: true }).click()
   await expect(page.locator('.react-flow__edge')).toHaveCount(1)
   await page.locator('.react-flow__node').nth(0).click()
   await page.keyboard.press('Delete')
@@ -129,7 +129,7 @@ test('unsaved graph navigation is guarded and edges persist', async ({ page }) =
 
 test('edits made during a pending save stay unsaved', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Workflow', exact: true }).click()
+  await page.getByRole('button', { name: '工作流', exact: true }).click()
   await page.getByRole('textbox', { name: '工作流名称' }).fill('First revision')
   // Hold the real repository lock to control when the pending write can finish.
   await page.evaluate(
@@ -160,12 +160,12 @@ test('edits made during a pending save stay unsaved', async ({ page }) => {
       () => JSON.parse(localStorage.getItem('nexus.workspace.v1')!).workflow.name,
     ),
   ).toBe('First revision')
-  await page.getByRole('button', { name: 'Dashboard', exact: true }).click()
+  await page.getByRole('button', { name: '总控中心', exact: true }).click()
   await expect(page.getByRole('dialog', { name: '画布还有未保存的修改' })).toBeVisible()
   await page.getByRole('button', { name: '返回编辑', exact: true }).click()
   await page.getByRole('button', { name: '保存草稿', exact: true }).click()
   await expect(page.getByText('已保存草稿', { exact: true })).toBeVisible()
   await page.reload()
-  await page.getByRole('button', { name: 'Workflow', exact: true }).click()
+  await page.getByRole('button', { name: '工作流', exact: true }).click()
   await expect(page.getByRole('textbox', { name: '工作流名称' })).toHaveValue('Second revision')
 })

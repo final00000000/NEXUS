@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n'
 import { useEffect, useRef } from 'react'
 import * as echarts from 'echarts/core'
 import { LineChart } from 'echarts/charts'
@@ -18,13 +19,15 @@ export default function TrendChart({
   label?: string
   secondaryLabel?: string
 }) {
+  const t = useI18n()
+
   const ref = useRef<HTMLDivElement>(null)
   const theme = useWorkspace((s) => s.snapshot.preferences.theme)
   const reduced = useWorkspace((s) => s.snapshot.preferences.reducedMotion)
   useEffect(() => {
     if (!ref.current) return
     const chart = echarts.init(ref.current)
-    const color = theme === 'dark' ? '#737582' : '#797785'
+    const color = theme === 'dark' ? '#a1a3b1' : '#626174'
     const grid = theme === 'dark' ? '#262730' : '#e7e6ee'
     chart.setOption({
       animation: !reduced && !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -42,18 +45,18 @@ export default function TrendChart({
         boundaryGap: false,
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color, fontSize: 10, margin: 13 },
+        axisLabel: { color, fontSize: 12, margin: 13 },
       },
       yAxis: {
         type: 'value',
         minInterval: 1,
         splitNumber: 3,
-        axisLabel: { color, fontSize: 10 },
+        axisLabel: { color, fontSize: 12 },
         splitLine: { lineStyle: { color, opacity: 0.12, type: 'dashed' } },
       },
       series: [
         {
-          name: label,
+          name: t(label),
           type: 'line',
           smooth: 0.35,
           data: values,
@@ -72,7 +75,7 @@ export default function TrendChart({
         ...(secondary
           ? [
               {
-                name: secondaryLabel,
+                name: t(secondaryLabel),
                 type: 'line',
                 smooth: 0.35,
                 data: secondary,
@@ -90,13 +93,16 @@ export default function TrendChart({
       observer.disconnect()
       chart.dispose()
     }
-  }, [labels, values, secondary, label, secondaryLabel, theme, reduced])
+  }, [labels, values, secondary, label, secondaryLabel, theme, reduced, t])
   return (
     <div
       ref={ref}
       className="trend-chart"
       role="img"
-      aria-label={`${label}趋势图：${labels.map((day, i) => `${day} ${values[i]}`).join('，')}`}
+      aria-label={t('{0}趋势图：{1}', [
+        label,
+        labels.map((day, i) => `${day} ${values[i]}`).join('，'),
+      ])}
     />
   )
 }

@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n'
 import { useState } from 'react'
 import { Bot, Plus } from 'lucide-react'
 import type { Agent, AgentInput } from '../../domain/data'
@@ -15,6 +16,8 @@ const blank: AgentInput = {
   status: 'offline',
 }
 export function AgentManager({ query }: { query: string }) {
+  const t = useI18n()
+
   const { overview, busy, mutate, error } = useData()
   const [form, setForm] = useState<AgentInput | null>(null)
   const [removing, setRemoving] = useState<Agent | null>(null)
@@ -25,12 +28,12 @@ export function AgentManager({ query }: { query: string }) {
   return (
     <section>
       <SectionHeading
-        title="本地 Agent 配置"
-        subtitle="配置可持久保存；运行时尚未启动"
+        title={t('本地 Agent 配置')}
+        subtitle={t('配置可持久保存；运行时尚未启动')}
         action={
           <Button disabled={!desktop} onClick={() => setForm({ ...blank })}>
             <Plus size={15} />
-            添加 Agent 配置
+            {t('添加 Agent 配置')}
           </Button>
         }
       />
@@ -43,16 +46,16 @@ export function AgentManager({ query }: { query: string }) {
                 <span className="agent-avatar purple">
                   <Bot size={23} />
                 </span>
-                <Badge>{agent.status === 'disabled' ? '已禁用' : '离线'}</Badge>
+                <Badge>{agent.status === 'disabled' ? t('已禁用') : t('离线')}</Badge>
               </div>
               <h2>
                 {agent.name}
                 <small>{agent.agentType}</small>
               </h2>
-              <p>{agent.description || '暂无描述'}</p>
+              <p>{agent.description || t('暂无描述')}</p>
               <div className="chip-row">
                 <span className="chip">
-                  {overview?.models.find((m) => m.id === agent.modelId)?.name ?? '未关联模型'}
+                  {overview?.models.find((m) => m.id === agent.modelId)?.name ?? t('未关联模型')}
                 </span>
               </div>
               <div className="record-actions">
@@ -62,10 +65,10 @@ export function AgentManager({ query }: { query: string }) {
                     setForm({ id, version, name, description, agentType, modelId, status })
                   }}
                 >
-                  编辑 {agent.name}
+                  {t('编辑')} {agent.name}
                 </Button>
                 <Button variant="ghost" disabled={busy} onClick={() => setRemoving(agent)}>
-                  删除 {agent.name}
+                  {t('删除')} {agent.name}
                 </Button>
               </div>
             </section>
@@ -76,8 +79,8 @@ export function AgentManager({ query }: { query: string }) {
           <EmptyState
             compact
             icon={Bot}
-            title={query ? '没有匹配的本地 Agent' : '还没有 Agent 配置'}
-            description="保存角色、计划使用的 CLI 和关联模型，为后续执行做准备。"
+            title={query ? t('没有匹配的本地 Agent') : t('还没有 Agent 配置')}
+            description={t('保存角色、计划使用的 CLI 和关联模型，为后续执行做准备。')}
           />
         </section>
       )}
@@ -86,19 +89,19 @@ export function AgentManager({ query }: { query: string }) {
         onClose={() => {
           if (!busy) setForm(null)
         }}
-        title={form?.id ? '编辑 Agent 配置' : '添加 Agent 配置'}
+        title={form?.id ? t('编辑 Agent 配置') : t('添加 Agent 配置')}
       >
         {form && (
           <form
             className="form-stack"
             onSubmit={async (e) => {
               e.preventDefault()
-              if (await mutate(() => dataService.saveAgent(form), 'Agent 配置已保存到 SQLite'))
+              if (await mutate(() => dataService.saveAgent(form), t('Agent 配置已保存到 SQLite')))
                 setForm(null)
             }}
           >
             <label>
-              Agent 名称
+              {t('Agent 名称')}
               <input
                 required
                 maxLength={80}
@@ -107,7 +110,7 @@ export function AgentManager({ query }: { query: string }) {
               />
             </label>
             <label>
-              角色描述
+              {t('角色描述')}
               <textarea
                 maxLength={2000}
                 value={form.description}
@@ -115,7 +118,7 @@ export function AgentManager({ query }: { query: string }) {
               />
             </label>
             <label>
-              Agent 类型
+              {t('Agent 类型')}
               <select
                 value={form.agentType}
                 onChange={(e) =>
@@ -124,16 +127,16 @@ export function AgentManager({ query }: { query: string }) {
               >
                 <option value="codex">Codex CLI</option>
                 <option value="gemini">Gemini CLI</option>
-                <option value="custom">自定义</option>
+                <option value="custom">{t('自定义')}</option>
               </select>
             </label>
             <label>
-              关联模型
+              {t('关联模型')}
               <select
                 value={form.modelId ?? ''}
                 onChange={(e) => setForm({ ...form, modelId: e.target.value || null })}
               >
-                <option value="">暂不关联</option>
+                <option value="">{t('暂不关联')}</option>
                 {overview?.models.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}
@@ -142,28 +145,28 @@ export function AgentManager({ query }: { query: string }) {
               </select>
             </label>
             <label>
-              配置状态
+              {t('配置状态')}
               <select
                 value={form.status}
                 onChange={(e) =>
                   setForm({ ...form, status: e.target.value as AgentInput['status'] })
                 }
               >
-                <option value="offline">启用配置 · 离线</option>
-                <option value="disabled">禁用配置</option>
+                <option value="offline">{t('启用配置 · 离线')}</option>
+                <option value="disabled">{t('禁用配置')}</option>
               </select>
             </label>
             {error && (
               <p role="alert" className="error-banner">
-                {error}
+                {t(error)}
               </p>
             )}
             <div className="modal-footer">
               <Button type="button" disabled={busy} onClick={() => setForm(null)}>
-                取消
+                {t('取消')}
               </Button>
               <Button variant="primary" type="submit" disabled={busy}>
-                {busy ? '保存中…' : '保存 Agent'}
+                {busy ? t('保存中…') : t('保存 Agent')}
               </Button>
             </div>
           </form>
@@ -172,18 +175,18 @@ export function AgentManager({ query }: { query: string }) {
       <Modal
         open={!!removing}
         onClose={() => setRemoving(null)}
-        title="删除 Agent 配置"
-        subtitle={`确认删除「${removing?.name ?? ''}」？请先解除关联任务和会话。`}
+        title={t('删除 Agent 配置')}
+        subtitle={t('确认删除「{0}」？请先解除关联任务和会话。', [removing?.name ?? ''])}
       >
         {error && (
           <div className="modal-body">
             <p role="alert" className="error-banner">
-              {error}
+              {t(error)}
             </p>
           </div>
         )}
         <div className="modal-footer">
-          <Button onClick={() => setRemoving(null)}>取消</Button>
+          <Button onClick={() => setRemoving(null)}>{t('取消')}</Button>
           <Button
             variant="danger"
             disabled={busy}
@@ -192,13 +195,13 @@ export function AgentManager({ query }: { query: string }) {
                 removing &&
                 (await mutate(
                   () => dataService.deleteAgent(removing.id, removing.version),
-                  'Agent 配置已删除',
+                  t('Agent 配置已删除'),
                 ))
               )
                 setRemoving(null)
             }}
           >
-            确认删除 Agent
+            {t('确认删除 Agent')}
           </Button>
         </div>
       </Modal>

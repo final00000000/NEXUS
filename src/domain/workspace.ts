@@ -5,8 +5,8 @@ export function createWorkspace(): WorkspaceSnapshot {
   return {
     schemaVersion: 1,
     revision: 0,
-    workspaceName: 'Personal Workspace',
-    preferences: { theme: 'dark', sidebarCollapsed: false, reducedMotion: false },
+    workspaceName: '个人工作区',
+    preferences: { locale: 'zh-CN', theme: 'dark', sidebarCollapsed: false, reducedMotion: false },
     tasks: [],
     activities: [],
     workflow: {
@@ -58,6 +58,7 @@ export function parseWorkspace(value: unknown): WorkspaceSnapshot {
     ['dark', 'light'].includes(String(p.theme)) &&
     typeof p.sidebarCollapsed === 'boolean' &&
     typeof p.reducedMotion === 'boolean' &&
+    (p.locale === undefined || p.locale === 'zh-CN' || p.locale === 'en-US') &&
     Array.isArray(value.tasks) &&
     value.tasks.length <= 10000 &&
     uniqueIds(value.tasks) &&
@@ -111,7 +112,10 @@ export function parseWorkspace(value: unknown): WorkspaceSnapshot {
         (w.nodes as { id: string }[]).some((n) => n.id === e.target),
     )
   if (!valid) throw new Error('工作区数据校验失败，原数据保持不变。请检查备份。')
-  return value as unknown as WorkspaceSnapshot
+  return {
+    ...value,
+    preferences: { ...p, locale: p.locale ?? 'zh-CN' },
+  } as unknown as WorkspaceSnapshot
 }
 export function validateTask(input: TaskInput): TaskInput {
   const title = input.title.trim()

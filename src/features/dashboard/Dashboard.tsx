@@ -1,3 +1,4 @@
+import { useI18n, useLocale } from '../../i18n'
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
@@ -41,6 +42,8 @@ import {
 } from '../../components/ui'
 const TrendChart = lazy(() => import('../../components/TrendChart'))
 function NexusOrbit() {
+  const t = useI18n()
+
   return (
     <div className="nexus-orbit" aria-hidden="true">
       <svg viewBox="0 0 350 200">
@@ -94,20 +97,23 @@ function NexusOrbit() {
       </div>
       <span className="orbit-label label-1">
         <Bot size={12} />
-        AGENTS
+        {t('AGENTS')}
       </span>
       <span className="orbit-label label-2">
         <Layers3 size={12} />
-        MODELS
+        {t('MODELS')}
       </span>
       <span className="orbit-label label-3">
         <Workflow size={12} />
-        WORKFLOWS
+        {t('WORKFLOWS')}
       </span>
     </div>
   )
 }
 export function Dashboard({ onNewTask }: { onNewTask(): void }) {
+  const t = useI18n()
+  const locale = useLocale()
+
   const { snapshot, runtime, demo, navigate, archiveTask, deleteTask, saving } = useWorkspace()
   const overview = useData((s) => s.overview)
   const [filter, setFilter] = useState('all')
@@ -124,58 +130,54 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
   )
   const metrics = [
     {
-      label: '在线 AGENT',
+      label: t('在线 AGENT'),
       value: demo ? '3' : '0',
       suffix: demo ? '/ 3' : `/ ${overview?.agents.length ?? 0}`,
       icon: Bot,
       detail: demo
-        ? '示例 · 3 个协作角色'
-        : `${overview?.agents.length ?? 0} 个本地配置 · 运行时待接入`,
+        ? t('示例 · 3 个协作角色')
+        : t('{0} 个本地配置 · 运行时待接入', [overview?.agents.length ?? 0]),
       accent: 'purple',
     },
     {
-      label: '执行中任务',
+      label: t('执行中任务'),
       value: demo ? '2' : '0',
       suffix: '',
       icon: CircleDot,
-      detail: demo ? '示例 · 12 个已完成' : `${draftCount} 个草稿已准备好`,
+      detail: demo ? t('示例 · 12 个已完成') : t('{0} 个草稿已准备好', [draftCount]),
       accent: 'blue',
     },
     {
-      label: 'TOKEN 消耗',
+      label: t('TOKEN 消耗'),
       value: demo
         ? demoTokenTotal.toFixed(1)
         : String((overview?.analytics.inputTokens ?? 0) + (overview?.analytics.outputTokens ?? 0)),
       suffix: demo ? 'k' : '',
       icon: Zap,
       detail: demo
-        ? '示例 · 本周累计'
-        : `近 ${useData.getState().days} 天 · ${overview?.analytics.calls ?? 0} 次调用`,
+        ? t('示例 · 本周累计')
+        : t('近 {0} 天 · {1} 次调用', [useData.getState().days, overview?.analytics.calls ?? 0]),
       accent: 'amber',
     },
     {
-      label: '本地活动',
+      label: t('本地活动'),
       value: String(snapshot.activities.length),
-      suffix: '条',
+      suffix: t('条'),
       icon: Activity,
-      detail: '真实工作区 · 最近 500 条内',
+      detail: t('真实工作区 · 最近 500 条内'),
       accent: 'green',
     },
   ]
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2 }}
-    >
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
       <PageHeader
-        eyebrow="YOUR AI, IN SYNC"
-        title="总控中心"
-        description="一处掌握你的 Agent、任务与数字世界。"
+        eyebrow={t('YOUR AI, IN SYNC')}
+        title={t('总控中心')}
+        description={t('一处掌握你的 Agent、任务与数字世界。')}
         actions={
           <>
             <Badge>
-              {new Date().toLocaleDateString('zh-CN', {
+              {new Date().toLocaleDateString(locale, {
                 month: 'long',
                 day: 'numeric',
                 weekday: 'short',
@@ -183,7 +185,7 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
             </Badge>
             <Button variant="primary" onClick={onNewTask}>
               <Plus size={16} />
-              创建任务
+              {t('创建任务')}
             </Button>
           </>
         }
@@ -192,14 +194,15 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
       <section className="welcome-panel">
         <div className="welcome-copy">
           <div className="welcome-kicker">
-            <span className="status-dot" /> YOUR LOCAL COMMAND CENTER
+            <span className="status-dot" /> {t('YOUR LOCAL COMMAND CENTER')}
           </div>
           <h2>
-            把想法，变成下一步<span>。</span>
+            {t('把想法，变成下一步')}
+            <span>。</span>
           </h2>
-          <p>连接智能，保持专注。你的工作空间已准备就绪。</p>
+          <p>{t('连接智能，保持专注。你的工作空间已准备就绪。')}</p>
           <button className="hero-link" onClick={() => navigate('models')}>
-            探索模型中心
+            {t('探索模型中心')}
             <ArrowRight size={15} />
           </button>
         </div>
@@ -207,21 +210,21 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
         <div className="welcome-status">
           <span>
             <ShieldCheck size={14} />
-            本地优先
+            {t('本地优先')}
           </span>
           <span>
             <span className="status-dot" />
-            {runtime?.mode === 'desktop' ? '桌面已连接' : '预览模式'}
+            {runtime?.mode === 'desktop' ? t('桌面已连接') : t('预览模式')}
           </span>
         </div>
       </section>
-      <section className="metric-strip" aria-label="工作区指标">
+      <section className="metric-strip" aria-label={t('工作区指标')}>
         {metrics.map((metric, index) => (
           <div className="metric" key={metric.label}>
             <div className="metric-label">
               <span>{metric.label}</span>
               <metric.icon size={16} />
-              {demo && index < 3 && <small>示例</small>}
+              {demo && index < 3 && <small>{t('示例')}</small>}
             </div>
             <div className="metric-value">
               {metric.value}
@@ -237,34 +240,34 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
       <div className="dashboard-middle">
         <section className="panel trend-panel">
           <SectionHeading
-            title={demo ? 'Token 使用趋势' : '工作区脉搏'}
-            subtitle={demo ? '独立示例数据 · 不计入真实用量' : '真实本地活动，记录每一次推进'}
-            action={<Badge>{demo ? '示例 · 近 7 天' : '近 7 天'}</Badge>}
+            title={demo ? t('Token 使用趋势') : t('工作区脉搏')}
+            subtitle={demo ? t('独立示例数据 · 不计入真实用量') : t('真实本地活动，记录每一次推进')}
+            action={<Badge>{demo ? t('示例 · 近 7 天') : t('近 7 天')}</Badge>}
           />
           <div className="chart-summary">
             <strong>
               {demo
                 ? demoTokenTotal.toFixed(1)
                 : series.reduce((sum, point) => sum + point.value, 0)}
-              <small>{demo ? 'k tokens' : '条本地活动'}</small>
+              <small>{demo ? 'k tokens' : t('条本地活动')}</small>
             </strong>
             <span className="chart-legend">
               <i />
-              {demo ? '示例用量' : '活动记录'}
+              {demo ? t('示例用量') : t('活动记录')}
             </span>
           </div>
-          <Suspense fallback={<div className="chart-loading">图表载入中…</div>}>
+          <Suspense fallback={<div className="chart-loading">{t('图表载入中…')}</div>}>
             <TrendChart
               labels={labels}
               values={values}
-              label={demo ? '示例 · Token (k)' : '本地活动'}
+              label={demo ? t('示例 · Token (k)') : t('本地活动')}
             />
           </Suspense>
         </section>
         <section className="panel system-panel">
           <SectionHeading
-            title="系统概况"
-            subtitle="从你的设备，实时读取"
+            title={t('系统概况')}
+            subtitle={t('从你的设备，实时读取')}
             action={<Cpu size={17} className="muted" />}
           />
           <div className="system-health">
@@ -272,35 +275,39 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
               <Check size={20} />
             </div>
             <div>
-              <strong>工作区已就绪</strong>
-              <span>本地状态已载入</span>
+              <strong>{t('工作区已就绪')}</strong>
+              <span>{t('本地状态已载入')}</span>
             </div>
             <Badge tone="green" dot>
-              Ready
+              {t('Ready')}
             </Badge>
           </div>
           <div className="system-row">
-            <span>运行环境</span>
-            <strong>{runtime?.mode === 'desktop' ? 'Tauri · Windows' : 'Web · 浏览器预览'}</strong>
-          </div>
-          <div className="system-row">
-            <span>应用版本</span>
-            <strong>v{runtime?.appVersion}</strong>
-          </div>
-          <div className="system-row">
-            <span>数据存储</span>
+            <span>{t('运行环境')}</span>
             <strong>
-              {runtime?.mode === 'desktop' ? 'SQLite · 本地数据中心' : '浏览器本地存储'}
+              {runtime?.mode === 'desktop' ? 'Tauri · Windows' : t('Web · 浏览器预览')}
             </strong>
           </div>
           <div className="system-row">
-            <span>模型服务</span>
-            <Badge>{overview?.models.length ?? 0} 个配置 · 未连接</Badge>
+            <span>{t('应用版本')}</span>
+            <strong>v{runtime?.appVersion}</strong>
+          </div>
+          <div className="system-row">
+            <span>{t('数据存储')}</span>
+            <strong>
+              {runtime?.mode === 'desktop' ? t('SQLite · 本地数据中心') : t('浏览器本地存储')}
+            </strong>
+          </div>
+          <div className="system-row">
+            <span>{t('模型服务')}</span>
+            <Badge>
+              {overview?.models.length ?? 0} {t('个本地配置')}
+            </Badge>
           </div>
           <div className="system-foot">
             <FolderOpen size={14} />
-            <span>所有草稿留在当前设备</span>
-            <button aria-label="查看数据设置" onClick={() => navigate('settings')}>
+            <span>{t('所有草稿留在当前设备')}</span>
+            <button aria-label={t('查看数据设置')} onClick={() => navigate('settings')}>
               <ChevronRight size={15} />
             </button>
           </div>
@@ -309,17 +316,17 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
       <div className="dashboard-bottom">
         <section className="panel tasks-panel">
           <SectionHeading
-            title={demo ? '最近任务 · 示例' : '任务工作台'}
-            subtitle={demo ? '展示未来的任务执行体验' : '给下一次执行，一个清晰的起点'}
-            action={<TextLink onClick={onNewTask}>新建草稿</TextLink>}
+            title={demo ? t('最近任务 · 示例') : t('任务工作台')}
+            subtitle={demo ? t('展示未来的任务执行体验') : t('给下一次执行，一个清晰的起点')}
+            action={<TextLink onClick={onNewTask}>{t('新建草稿')}</TextLink>}
           />
           {!demo && (
             <div className="table-toolbar">
               <div className="segmented">
                 {[
-                  ['all', '全部'],
-                  ['draft', '草稿'],
-                  ['archived', '已归档'],
+                  ['all', t('全部')],
+                  ['draft', t('草稿')],
+                  ['archived', t('已归档')],
                 ].map(([key, label]) => (
                   <button
                     key={key}
@@ -334,8 +341,8 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
               <div className="small-search">
                 <Search size={14} />
                 <input
-                  aria-label="搜索任务"
-                  placeholder="搜索任务…"
+                  aria-label={t('搜索任务')}
+                  placeholder={t('搜索任务…')}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
@@ -345,10 +352,10 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
           {demo ? (
             <div className="task-table">
               <div className="task-table-head">
-                <span>任务</span>
-                <span>AGENT</span>
-                <span>状态</span>
-                <span>TOKENS</span>
+                <span>{t('任务')}</span>
+                <span>{t('智能体')}</span>
+                <span>{t('状态')}</span>
+                <span>{t('词元')}</span>
               </div>
               {demoTasks.map((task) => (
                 <div className="task-row demo-task" key={task.id}>
@@ -378,17 +385,21 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
                     <span>
                       <strong>{task.title}</strong>
                       <small>
-                        {task.target === 'unassigned' ? '未分配' : task.target} ·{' '}
+                        {task.target === 'unassigned' ? t('未分配') : task.target} ·{' '}
                         {formatTime(task.createdAt)}
                       </small>
                     </span>
                   </div>
                   <Badge tone={task.status === 'draft' ? 'purple' : 'neutral'}>
-                    {task.status === 'draft' ? '草稿' : '已归档'}
+                    {task.status === 'draft' ? t('草稿') : t('已归档')}
                   </Badge>
                   <div className="row-actions">
                     <IconButton
-                      label={task.status === 'draft' ? `归档 ${task.title}` : `恢复 ${task.title}`}
+                      label={
+                        task.status === 'draft'
+                          ? t('归档 {0}', [task.title])
+                          : t('恢复 {0}', [task.title])
+                      }
                       disabled={saving}
                       onClick={() => void archiveTask(task.id)}
                     >
@@ -398,31 +409,36 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
                         <ArrowDownToLine size={15} />
                       )}
                     </IconButton>
-                    <IconButton label={`删除 ${task.title}`} onClick={() => setDeleteId(task.id)}>
+                    <IconButton
+                      label={t('删除 {0}', [task.title])}
+                      onClick={() => setDeleteId(task.id)}
+                    >
                       <Trash2 size={15} />
                     </IconButton>
                   </div>
                 </div>
               ))}
               {tasks.length > 20 && (
-                <p className="table-caption">显示前 20 条，请使用搜索缩小范围。</p>
+                <p className="table-caption">{t('显示前 20 条，请使用搜索缩小范围。')}</p>
               )}
             </div>
           ) : (
             <EmptyState
               compact
               icon={Layers3}
-              title={snapshot.tasks.length ? '没有匹配的任务' : '下一件有意思的事，从这里开始'}
+              title={
+                snapshot.tasks.length ? t('没有匹配的任务') : t('下一件有意思的事，从这里开始')
+              }
               description={
                 snapshot.tasks.length
-                  ? '试试其他关键词或筛选条件。'
-                  : '创建一个任务草稿，记录目标与上下文。'
+                  ? t('试试其他关键词或筛选条件。')
+                  : t('创建一个任务草稿，记录目标与上下文。')
               }
               action={
                 !snapshot.tasks.length && (
                   <Button variant="ghost" onClick={onNewTask}>
                     <Plus size={14} />
-                    创建第一个任务
+                    {t('创建第一个任务')}
                   </Button>
                 )
               }
@@ -431,8 +447,12 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
         </section>
         <section className="panel activity-panel">
           <SectionHeading
-            title="最近活动"
-            action={<Badge>{snapshot.activities.length} 条</Badge>}
+            title={t('最近活动')}
+            action={
+              <Badge>
+                {snapshot.activities.length} {t('条')}
+              </Badge>
+            }
           />
           {snapshot.activities.length ? (
             <div className="activity-timeline">
@@ -450,22 +470,22 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
             <div className="activity-empty">
               <span className="timeline-dot" />
               <div>
-                <strong>欢迎来到 NEXUS</strong>
-                <p>创建草稿或保存设置后，真实操作会出现在这里。</p>
-                <small>等待第一条活动</small>
+                <strong>{t('欢迎来到 NEXUS')}</strong>
+                <p>{t('创建草稿或保存设置后，真实操作会出现在这里。')}</p>
+                <small>{t('等待第一条活动')}</small>
               </div>
             </div>
           )}
           <div className="quick-actions">
-            <span className="eyebrow">QUICK ACCESS</span>
+            <span className="eyebrow">{t('QUICK ACCESS')}</span>
             <button onClick={() => navigate('terminal')}>
               <TerminalSquare size={15} />
-              <span>打开终端工作台</span>
+              <span>{t('打开终端工作台')}</span>
               <ArrowUpRight size={14} />
             </button>
             <button onClick={() => navigate('workflow')}>
               <Workflow size={15} />
-              <span>设计一个工作流</span>
+              <span>{t('设计一个工作流')}</span>
               <ArrowUpRight size={14} />
             </button>
           </div>
@@ -473,20 +493,20 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
       </div>
       <div className="dashboard-note">
         <Sparkles size={13} />
-        <span>好的工具，让你更接近想做的事。</span>
+        <span>{t('好的工具，让你更接近想做的事。')}</span>
         <button onClick={() => navigate('agents')}>
-          认识 Agent Center
+          {t('认识 Agent Center')}
           <ArrowRight size={13} />
         </button>
       </div>
       <Modal
         open={!!deleteId}
         onClose={() => setDeleteId(null)}
-        title="删除这个任务草稿？"
-        subtitle="此操作会删除本地草稿，活动记录仍会保留。"
+        title={t('删除这个任务草稿？')}
+        subtitle={t('此操作会删除本地草稿，活动记录仍会保留。')}
       >
         <div className="modal-footer">
-          <Button onClick={() => setDeleteId(null)}>取消</Button>
+          <Button onClick={() => setDeleteId(null)}>{t('取消')}</Button>
           <Button
             variant="danger"
             disabled={saving}
@@ -494,7 +514,7 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
               if (deleteId && (await deleteTask(deleteId))) setDeleteId(null)
             }}
           >
-            确认删除
+            {t('确认删除')}
           </Button>
         </div>
       </Modal>

@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { Activity, BarChart3, CheckCircle2, Clock3, Zap } from 'lucide-react'
 import { useWorkspace } from '../../stores/workspaceStore'
@@ -8,6 +9,8 @@ import { demoUsage } from '../../data/demo'
 import TrendChart from '../../components/TrendChart'
 import { Badge, EmptyState, PageHeader, SectionHeading } from '../../components/ui'
 export default function Analytics() {
+  const t = useI18n()
+
   const { snapshot, demo } = useWorkspace()
   const [days, setDays] = useState<7 | 30>(7)
   const { overview, refresh } = useData()
@@ -38,42 +41,48 @@ export default function Analytics() {
   )
   const stats = [
     {
-      label: 'TOKEN 使用',
+      label: t('TOKEN 使用'),
       value: demo
         ? `${values.reduce((sum, value) => sum + value, 0).toFixed(1)}k`
         : String((usage?.inputTokens ?? 0) + (usage?.outputTokens ?? 0)),
-      caption: demo ? '示例 · 累计输入与输出' : `${usage?.calls ?? 0} 次真实调用 · UTC 日期`,
+      caption: demo
+        ? t('示例 · 累计输入与输出')
+        : t('{0} 次真实调用 · UTC 日期', [usage?.calls ?? 0]),
       icon: Zap,
     },
     {
-      label: 'API 成功率',
+      label: t('API 成功率'),
       value: demo ? '99.2%' : usage?.successRate == null ? '—' : `${usage.successRate.toFixed(1)}%`,
-      caption: demo ? '示例 · 124 次请求' : usage?.calls ? '基于实际调用记录' : '无请求，无法计算',
+      caption: demo
+        ? t('示例 · 124 次请求')
+        : usage?.calls
+          ? t('基于实际调用记录')
+          : t('无请求，无法计算'),
       icon: CheckCircle2,
     },
     {
-      label: '平均调用耗时',
+      label: t('平均调用耗时'),
       value: demo
         ? '4.8s'
         : usage?.averageDurationMs == null
           ? '—'
           : `${(usage.averageDurationMs / 1000).toFixed(2)}s`,
-      caption: demo ? '示例 · 调用时长' : '依据模型调用记录',
+      caption: demo ? t('示例 · 调用时长') : t('依据模型调用记录'),
       icon: Clock3,
     },
     {
-      label: '本地活动',
+      label: t('本地活动'),
       value: String(series.reduce((sum, item) => sum + item.value, 0)),
-      caption: `真实 · 近 ${days} 天`,
+      caption: t('真实 · 近 {0} 天', [days]),
       icon: Activity,
     },
   ]
   return (
     <div>
       <PageHeader
-        eyebrow="UNDERSTAND YOUR AI WORKSPACE"
-        title="Analytics"
-        description="看见每次调用的价值，理解你的工作节奏。"
+        eyebrow={t('UNDERSTAND YOUR AI WORKSPACE')}
+        title={t('Analytics')}
+        description={t('看见每次调用的价值，理解你的工作节奏。')}
         actions={
           <div className="segmented">
             {([7, 30] as const).map((value) => (
@@ -82,13 +91,19 @@ export default function Analytics() {
                 className={days === value ? 'selected' : ''}
                 onClick={() => setDays(value)}
               >
-                近 {value} 天
+                {t('近')}
+                {value} {t('天')}
               </button>
             ))}
           </div>
         }
       />
       <DataStatus />
+      {!!usage?.unreportedCalls && !demo && (
+        <p className="inline-note">
+          {t('有 {0} 次调用未报告完整用量；Token 合计仅包含已报告数量。', [usage.unreportedCalls])}
+        </p>
+      )}
       <div className="analytics-metrics">
         {stats.map((stat, i) => (
           <div className="panel analytics-metric" key={stat.label}>
@@ -98,36 +113,42 @@ export default function Analytics() {
             </div>
             <strong>{stat.value}</strong>
             <small>{stat.caption}</small>
-            {demo && i < 3 && <Badge tone="amber">示例</Badge>}
+            {demo && i < 3 && <Badge tone="amber">{t('示例')}</Badge>}
           </div>
         ))}
       </div>
       <section className="panel analytics-chart">
         <SectionHeading
-          title={demo ? 'Token 用量趋势 · 示例' : 'Token 用量趋势'}
-          subtitle={demo ? '演示曲线，不计入真实统计' : 'SQLite token_usage · 按 UTC 日期聚合'}
-          action={<Badge>{days} 天</Badge>}
+          title={demo ? t('Token 用量趋势 · 示例') : t('Token 用量趋势')}
+          subtitle={
+            demo ? t('演示曲线，不计入真实统计') : t('SQLite token_usage · 按 UTC 日期聚合')
+          }
+          action={
+            <Badge>
+              {days} {t('天')}
+            </Badge>
+          }
         />
         <TrendChart
           labels={labels}
           values={inputValues}
           secondary={secondary}
-          secondaryLabel={demo ? '示例 · 输出 Token (k)' : '输出 Token'}
-          label={demo ? '示例 · 输入 Token (k)' : '输入 Token'}
+          secondaryLabel={demo ? t('示例 · 输出 Token (k)') : t('输出 Token')}
+          label={demo ? t('示例 · 输入 Token (k)') : t('输入 Token')}
         />
       </section>
       <div className="two-columns section-space">
         <section className="panel">
           <SectionHeading
-            title="模型使用排行"
-            subtitle={demo ? '独立演示数据' : '依据真实调用聚合'}
+            title={t('模型使用排行')}
+            subtitle={demo ? t('独立演示数据') : t('依据真实调用聚合')}
           />
           {demo ? (
             <div className="ranking">
               {[
-                { name: 'Gemini · 示例', value: 58, color: 'blue' },
-                { name: 'OpenAI compatible · 示例', value: 32, color: 'purple' },
-                { name: 'Custom · 示例', value: 10, color: 'green' },
+                { name: t('Gemini · 示例'), value: 58, color: 'blue' },
+                { name: t('OpenAI compatible · 示例'), value: 32, color: 'purple' },
+                { name: t('Custom · 示例'), value: 10, color: 'green' },
               ].map((item, i) => (
                 <div className="ranking-row" key={item.name}>
                   <span className="rank-number">0{i + 1}</span>
@@ -150,7 +171,9 @@ export default function Analytics() {
                   <span className="rank-number">{index + 1}</span>
                   <div>
                     <strong>{model.name}</strong>
-                    <small>{model.calls} 次调用</small>
+                    <small>
+                      {model.calls} {t('次调用')}
+                    </small>
                   </div>
                   <Badge>{model.tokens} tokens</Badge>
                 </div>
@@ -160,27 +183,29 @@ export default function Analytics() {
             <EmptyState
               compact
               icon={BarChart3}
-              title="还没有模型用量"
-              description="真实模型接入后，这里会展示调用分布。"
+              title={t('还没有模型用量')}
+              description={t('真实模型接入后，这里会展示调用分布。')}
             />
           )}
         </section>
         <section className="panel">
-          <SectionHeading title="数据来源" subtitle="每个指标都有明确的来源" />
+          <SectionHeading title={t('数据来源')} subtitle={t('每个指标都有明确的来源')} />
           <div className="data-source-row">
-            <span>工作区活动</span>
-            <Badge tone="green">真实本地数据</Badge>
+            <span>{t('工作区活动')}</span>
+            <Badge tone="green">{t('真实本地数据')}</Badge>
           </div>
           <div className="data-source-row">
-            <span>模型调用与 Token</span>
-            <Badge tone={demo ? 'amber' : 'neutral'}>{demo ? '示例数据' : 'SQLite 真实聚合'}</Badge>
+            <span>{t('模型调用与 Token')}</span>
+            <Badge tone={demo ? 'amber' : 'neutral'}>
+              {demo ? t('示例数据') : t('SQLite 真实聚合')}
+            </Badge>
           </div>
           <div className="data-source-row">
-            <span>Agent 执行耗时</span>
-            <Badge tone={demo ? 'amber' : 'neutral'}>{demo ? '示例数据' : '尚未接入'}</Badge>
+            <span>{t('Agent 执行耗时')}</span>
+            <Badge tone={demo ? 'amber' : 'neutral'}>{demo ? t('示例数据') : t('尚未接入')}</Badge>
           </div>
           <p className="data-source-note">
-            未发生的调用不会填充虚构统计。无请求时，成功率和平均耗时显示为“—”。
+            {t('未发生的调用不会填充虚构统计。无请求时，成功率和平均耗时显示为“—”。')}
           </p>
         </section>
       </div>

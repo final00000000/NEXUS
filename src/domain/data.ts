@@ -64,6 +64,7 @@ export interface DatabaseInfo {
   warning: string | null
 }
 export interface AnalyticsSummary {
+  unreportedCalls: number
   calls: number
   inputTokens: number
   outputTokens: number

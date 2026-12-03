@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n'
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { ArrowUpRight, X, type LucideIcon } from 'lucide-react'
 export function Button({
@@ -52,10 +53,11 @@ export function PageHeader({
   description: string
   actions?: ReactNode
 }) {
+  const t = useI18n()
   return (
     <div className="page-heading">
       <div>
-        <div className="eyebrow">{eyebrow}</div>
+        <div className="eyebrow">{t(eyebrow)}</div>
         <h1>{title}</h1>
         <p>{description}</p>
       </div>
@@ -107,9 +109,10 @@ export function EmptyState({
   )
 }
 export function PhaseNotice({ phase, children }: { phase: number; children: ReactNode }) {
+  const t = useI18n()
   return (
     <div className="phase-notice">
-      <Badge tone="amber">PHASE {phase}</Badge>
+      <Badge tone="amber">{t('第 {0} 阶段', [phase])}</Badge>
       <span>{children}</span>
     </div>
   )
@@ -129,6 +132,8 @@ export function Modal({
   children: ReactNode
   wide?: boolean
 }) {
+  const t = useI18n()
+
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current
@@ -150,7 +155,7 @@ export function Modal({
           <h2>{title}</h2>
           {subtitle && <p>{subtitle}</p>}
         </div>
-        <IconButton label="关闭对话框" onClick={onClose}>
+        <IconButton label={t('关闭对话框')} onClick={onClose}>
           <X size={18} />
         </IconButton>
       </div>
@@ -188,7 +193,9 @@ export function Switch({
   )
 }
 export function formatTime(value: string) {
-  return new Date(value).toLocaleString('zh-CN', {
+  const locale =
+    typeof document === 'undefined' ? 'zh-CN' : document.documentElement.lang || 'zh-CN'
+  return new Date(value).toLocaleString(locale, {
     month: '2-digit',
     day: '2-digit',
     hour: '2-digit',
