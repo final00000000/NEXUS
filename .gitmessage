@@ -1,8 +1,8 @@
-# 格式：type(scope): emoji 中文说明
-# 示例：feat(models): ✨ 支持新的模型配置
-# 示例：fix(storage): 🐛 修复数据库恢复失败
-# 示例：chore(repo): 🧹 清理未使用的资源
+# 格式：emoji type(scope): 中文说明
+# 示例：✨ feat(models): 支持新的模型配置
+# 示例：🐛 fix(storage): 修复数据库恢复失败
+# 示例：🧹 chore(repo): 清理未使用的资源
 #
 # 按需补充修改原因、实际验证结果和已知限制。
-# feat ✨ / fix 🐛 / docs 📝 / style 🎨 / refactor ♻️
-# perf ⚡️ / test ✅ / build 📦 / ci 👷 / chore 🧹 / revert ⏪
+# ✨ feat / 🐛 fix / 📝 docs / 🎨 style / ♻️ refactor
+# ⚡️ perf / ✅ test / 📦 build / 👷 ci / 🧹 chore / ⏪ revert

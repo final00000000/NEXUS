@@ -21,7 +21,7 @@
 - Inspect existing files before making changes and preserve unrelated user work.
 - Keep changes focused and consistent with the conventions established by the project.
 - Do not place credentials, access tokens, or machine-specific secrets in tracked files.
-- Git 提交遵循 CONTRIBUTING.md：`type(scope): emoji 中文说明`，例如 `feat(models): ✨ 增加模型配置`。本项目维护者的本地身份为 `zhang <17692347167a@gmail.com>`；不得修改全局身份或未经要求重写历史。提交模板为 .gitmessage。
+- Git 提交遵循 CONTRIBUTING.md：`emoji type(scope): 中文说明`，图标位于整条标题开头，例如 `✨ feat(models): 增加模型配置`。本项目维护者的本地身份为 `zhang <17692347167a@gmail.com>`；不得修改全局身份或未经要求重写历史。提交模板为 .gitmessage。
 
 <!-- fastctx:begin -->
 ## Local file inspection

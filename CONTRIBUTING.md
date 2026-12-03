@@ -18,10 +18,10 @@ git config --local commit.template .gitmessage
 
 ## 提交消息
 
-使用 Conventional Commits 的类型和作用域，将 Gitmoji 表情放在说明开头，说明使用中文：
+项目统一采用图标在前的格式：Gitmoji 表情位于整条提交标题开头，后接类型、作用域和中文说明。这是本项目的组合约定：
 
 ```text
-type(scope): emoji 中文说明
+emoji type(scope): 中文说明
 ```
 
 | 类型     | 图标 | 用途                     |
@@ -38,13 +38,13 @@ type(scope): emoji 中文说明
 | chore    | 🧹   | 仓库维护与清理           |
 | revert   | ⏪   | 撤销已有提交             |
 
-作用域按改动选择，如 `models`、`storage`、`ui`、`i18n`、`repo`。不兼容变更使用 `type(scope)!:`，并在正文写明 `BREAKING CHANGE:` 和迁移方法。
+作用域按改动选择，如 `models`、`storage`、`ui`、`i18n`、`repo`。不兼容变更使用 `emoji type(scope)!: 中文说明`，并在正文写明 `BREAKING CHANGE:` 和迁移方法。
 
 ```text
-feat(models): ✨ 支持新的模型配置
-fix(storage): 🐛 修复数据库恢复失败
-docs(readme): 📝 更新 Windows 启动说明
-chore(repo): 🧹 清理未使用的资源
+✨ feat(models): 支持新的模型配置
+🐛 fix(storage): 修复数据库恢复失败
+📝 docs(readme): 更新 Windows 启动说明
+🧹 chore(repo): 清理未使用的资源
 ```
 
 使用 `git commit` 时会加载 `.gitmessage` 提示；使用 `git commit -m` 时也应遵循此格式。模板仅提供提示，不安装或替换本机 Git 钩子。
