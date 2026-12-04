@@ -196,7 +196,7 @@ export function makeWorkspaceStore(
             version: snapshot.workflow.version + 1,
           }
           activity(snapshot, 'workflow', `保存工作流草稿「${draft.name}」`)
-        }, '画布草稿已保存；工作流执行将在 Phase 6 接入。')
+        }, '画布草稿已保存，可在下方配置执行计划。')
       },
     }
   })

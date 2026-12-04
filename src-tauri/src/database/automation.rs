@@ -4,6 +4,7 @@ use rusqlite::params;
 pub struct ScheduleRepository;
 impl ScheduleRepository {
     pub fn interrupted(conn: &Connection) -> Result<()> {
+        Self::synchronize(conn)?;
         conn.execute("UPDATE schedule_runs SET status='interrupted',error='SCHEDULE_INTERRUPTED',finished_at=?1 WHERE status IN ('dispatching','running')",[now()]).map_err(db_error)?;
         Ok(())
     }

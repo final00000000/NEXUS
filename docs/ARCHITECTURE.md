@@ -1,6 +1,6 @@
-# NEXUS 实际架构 · Phase 3
+# NEXUS 实际架构 · Phase 0–6
 
-更新：2026-12-03。本文是当前架构的唯一规范；根目录 ARCHITECTURE.md 为入口。既有八页布局、设计系统、草稿与 SQLite 数据层保留。
+更新：2026-12-04。本文是当前架构规范；根目录 ARCHITECTURE.md 为入口。既有八页布局、设计系统、草稿与 SQLite 数据层保留。
 
 ## 技术与边界
 
@@ -53,8 +53,8 @@ Tauri 2 / Rust、React 19 / TypeScript / Vite 7、Tailwind 4、Framer Motion 12�
 
 - Phase 3 凭据在 Windows Credential Manager 保存，密码框非受控，立即清空；SQLite 只保存按模型/协议/端点绑定的引用。接口不返回密钥；Rust 临时字符串使用 Zeroizing，HeaderValue 标为敏感，响应中的密钥原文替换为 [REDACTED]。
 - Base URL 配置拒绝用户名、密码、查询参数和片段；实际调用仅 HTTPS 或本机回环 HTTP。禁用重定向、代理和自动重试，10 秒连接超时、60 秒总超时、2 MB 响应限制。不返回上游错误正文或含 URL 的 reqwest 错误。
-- Agent 只有 offline/disabled；任务只支持 draft/archived。执行、命令、PTY、调度尚未接入。
-- task_logs 写入口仅供后续 CLI runtime；token_usage 由真实 Rust 模型调用完成事务写入，WebView 不能伪造统计。集成 fixture 仅进入带测试标记的独立目录。
+- Agent 配置状态为 offline/disabled，真实在线状态由 task_runs 和运行中的计划步骤计算（包括模型型 Agent）。任务草稿为 draft/archived，执行生命周期独立保存，避免快照覆盖运行状态。
+- task_logs 保存关联草稿的执行开始/结束事件，详细分块输出在 run_logs；token_usage 由真实 Rust 模型调用完成事务写入，WebView 不能伪造统计。集成 fixture 仅进入带测试标记的独立目录。
 - 会话界面只保存用户手动记录，不伪造 assistant 回复或 Token 数。
 - 生产 CSP 限制到应用资源与 IPC；无 shell、HTTP 或通用文件权限插件。
 

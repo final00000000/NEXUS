@@ -3,6 +3,48 @@ use crate::model_runtime::{transport::Generated, CallInput, ModelOptions, ModelR
 use serde_json::json;
 
 #[test]
+fn upgrades_v3_v4_v5_without_losing_tasks_models_or_execution_history() {
+    for version in 3..=5 {
+        let root = tempfile::tempdir().unwrap();
+        let mut conn = Connection::open(root.path().join("nexus.sqlite")).unwrap();
+        migrations::create_at(&mut conn, version);
+        let state = snapshot(9);
+        workspace::write(&conn, &state).unwrap();
+        let model_id = ModelRepository::save(&conn, &model("historical model")).unwrap();
+        if version >= 4 {
+            conn.execute("INSERT INTO task_runs(id,title,kind,cwd,status,created_at) VALUES('old-run','old execution','command','C:\\','running',?1)",[now()]).unwrap();
+        }
+        drop(conn);
+        let mut database = Database::open(root.path()).unwrap();
+        assert_eq!(database.info().unwrap().schema_version, migrations::VERSION);
+        assert_eq!(
+            database.load_workspace().unwrap().snapshot.unwrap()["tasks"],
+            state["tasks"]
+        );
+        assert!(database
+            .overview(7)
+            .unwrap()
+            .models
+            .iter()
+            .any(|m| m.id == model_id));
+        if version >= 4 {
+            assert_eq!(database.execution_runs().unwrap()[0].status, "interrupted")
+        }
+        assert_eq!(database.memory_search("", None, 0).unwrap()["total"], 0);
+        assert!(database
+            .schedule_request(crate::automation::types::ScheduleRequest::Overview)
+            .is_ok());
+        assert!(database
+            .request(DataRequest::ListBackups)
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|b| b["kind"] == "pre-migration"));
+    }
+}
+
+#[test]
 fn v2_upgrade_model_calls_options_restore_and_interruption() {
     let root = tempfile::tempdir().unwrap();
     let mut conn = Connection::open(root.path().join("nexus.sqlite")).unwrap();

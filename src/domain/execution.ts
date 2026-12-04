@@ -32,10 +32,16 @@ export interface RunLog {
 }
 export interface ExecutionOverview {
   runs: RunRecord[]
+  activeAgentIds: string[]
+  activeTaskCount: number
   capabilities: { shell: boolean; codex: boolean; gemini: boolean; maxProcesses: number }
 }
 export interface ExecutionContract {
   overview: [undefined, ExecutionOverview]
+  statistics: [
+    { days: 7 | 30 },
+    { completed: number; succeeded: number; averageDurationMs: number | null },
+  ]
   start: [StartRun, { id: string }]
   cancel: [{ id: string }, null]
   write: [{ id: string; text: string }, null]

@@ -3,6 +3,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Activity, BarChart3, CheckCircle2, Clock3, Zap } from 'lucide-react'
 import { useWorkspace } from '../../stores/workspaceStore'
 import { useData } from '../../stores/dataStore'
+import { executionService } from '../../services/executionService'
+import { desktop } from '../../services/platform'
+import type { ExecutionContract } from '../../domain/execution'
 import { DataStatus } from '../../components/DataStatus'
 import { activitySeries } from '../../domain/workspace'
 import { demoUsage } from '../../data/demo'
@@ -202,13 +205,65 @@ export default function Analytics() {
           </div>
           <div className="data-source-row">
             <span>{t('Agent 执行耗时')}</span>
-            <Badge tone={demo ? 'amber' : 'neutral'}>{demo ? t('示例数据') : t('尚未接入')}</Badge>
+            <Badge tone={demo ? 'amber' : 'neutral'}>
+              {demo ? t('示例数据') : t('SQLite 真实聚合')}
+            </Badge>
           </div>
           <p className="data-source-note">
             {t('未发生的调用不会填充虚构统计。无请求时，成功率和平均耗时显示为“—”。')}
           </p>
         </section>
       </div>
+      {!demo && <ExecutionStatistics days={days} />}
     </div>
+  )
+}
+
+function ExecutionStatistics({ days }: { days: 7 | 30 }) {
+  const t = useI18n()
+  const [data, setData] = useState<ExecutionContract['statistics'][1] | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (!desktop) return
+    let disposed = false
+    setData(null)
+    void executionService
+      .statistics(days)
+      .then((value) => {
+        if (!disposed) {
+          setData(value)
+          setError('')
+        }
+      })
+      .catch((e) => {
+        if (!disposed) setError(String(e))
+      })
+    return () => {
+      disposed = true
+    }
+  }, [days])
+  return (
+    <section className="panel section-space runtime-history">
+      <SectionHeading
+        title={t('进程执行统计')}
+        subtitle={t('实际终端和 CLI 执行记录 · 近 {0} 个 UTC 日期', [days])}
+      />
+      {error ? (
+        <p role="alert" className="error-banner">
+          {t(error)}
+        </p>
+      ) : (
+        <div className="runtime-toolbar">
+          <span>{t('已结束 {0} 次', [data?.completed ?? 0])}</span>
+          <span>{t('成功 {0} 次', [data?.succeeded ?? 0])}</span>
+          <span>
+            {t('平均耗时')}：
+            {data?.averageDurationMs == null
+              ? '—'
+              : `${(data.averageDurationMs / 1000).toFixed(2)} s`}
+          </span>
+        </div>
+      )}
+    </section>
   )
 }

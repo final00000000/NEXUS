@@ -118,7 +118,6 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
   const { snapshot, runtime, demo, navigate, archiveTask, deleteTask, saving } = useWorkspace()
   const overview = useData((s) => s.overview)
   const execution = useExecution((s) => s.overview)
-  const running = execution?.runs.filter((r) => r.status === 'running') ?? []
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
   const [deleteId, setDeleteId] = useState<string | null>(null)
@@ -134,7 +133,7 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
   const metrics = [
     {
       label: t('在线 AGENT'),
-      value: demo ? '3' : String(new Set(running.map((r) => r.agentId).filter(Boolean)).size),
+      value: demo ? '3' : String(execution?.activeAgentIds.length ?? 0),
       suffix: demo ? '/ 3' : `/ ${overview?.agents.length ?? 0}`,
       icon: Bot,
       detail: demo
@@ -144,7 +143,7 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
     },
     {
       label: t('执行中任务'),
-      value: demo ? '2' : String(running.length),
+      value: demo ? '2' : String(execution?.activeTaskCount ?? 0),
       suffix: '',
       icon: CircleDot,
       detail: demo ? t('示例 · 12 个已完成') : t('{0} 个草稿已准备好', [draftCount]),

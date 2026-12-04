@@ -5,7 +5,7 @@ import { Play, Plus, Trash2 } from 'lucide-react'
 import type { Plan, PlanInput, PlanOverview, PlanRun, PlanStep, StepSpec } from '../../domain/plans'
 import { useI18n } from '../../i18n'
 import { planService } from '../../services/planService'
-import { modelService } from '../../services/modelService'
+import { modelService, modelError } from '../../services/modelService'
 import { memoryService } from '../../services/memoryService'
 import { desktop } from '../../services/platform'
 import { useWorkspace } from '../../stores/workspaceStore'
@@ -103,7 +103,7 @@ export function PlanPanel({
       await fn()
       await refresh()
     } catch (e) {
-      setError(String(e))
+      setError(modelError(e))
     } finally {
       setBusy(false)
     }
@@ -287,7 +287,7 @@ export function PlanPanel({
               })
             }}
           >
-            <div className="modal-body form-stack">
+            <fieldset className="modal-body form-stack plan-form-fields" disabled={busy}>
               <label>
                 {t('计划名称')}
                 <input
@@ -488,7 +488,7 @@ export function PlanPanel({
                   {t(error)}
                 </p>
               )}
-            </div>
+            </fieldset>
             <div className="modal-footer">
               <Button type="button" onClick={() => setForm(null)} disabled={busy}>
                 {t('取消')}
@@ -502,12 +502,17 @@ export function PlanPanel({
       </Modal>
       <Modal open={!!run} onClose={() => setRun(null)} title={t('执行结果')} wide>
         <div className="modal-body">
+          {error && (
+            <p role="alert" className="error-banner">
+              {t(error)}
+            </p>
+          )}
           {steps.map((s) => (
             <details key={s.nodeId} open>
               <summary>
                 {s.title} <Badge>{t(s.status)}</Badge>
               </summary>
-              {s.error && <p className="form-error">{t(s.error)}</p>}
+              {s.error && <p className="form-error">{t(modelError(s.error))}</p>}
               <pre className="plan-output">{s.output || '—'}</pre>
               {s.status === 'success' && s.output && (
                 <Button
@@ -534,6 +539,11 @@ export function PlanPanel({
         title={t('删除执行计划')}
         subtitle={t('执行历史保留，计划删除后无法再次启动。')}
       >
+        {error && (
+          <p role="alert" className="error-banner">
+            {t(error)}
+          </p>
+        )}
         <div className="modal-footer">
           <Button onClick={() => setRemoving(null)}>{t('取消')}</Button>
           <Button

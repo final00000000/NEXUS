@@ -53,6 +53,7 @@ pub struct RunLog {
 )]
 pub enum ExecutionRequest {
     Overview,
+    Statistics { days: u32 },
     Start(StartInput),
     Cancel { id: String },
     Write { id: String, text: String },

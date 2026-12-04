@@ -3,7 +3,7 @@
 ## Project context
 
 - Workspace: `NEXUS`.
-- 当前范围：Phase 0–3 已交付，用户已授权连续实施 Phase 4–6 并自测、自查、优化。阶段计划见 docs/PHASE4_6_PLAN.md；按进程运行时 → 多 Agent 协作 → 记忆与自动化顺序推进。
+- 当前范围：Phase 0–6 已实现，阶段计划见 docs/PHASE4_6_PLAN.md，实际能力见 docs/PHASE4_IMPLEMENTATION.md、PHASE5_IMPLEMENTATION.md、PHASE6_IMPLEMENTATION.md。本轮处于全量验收与优化，交付记录见 docs/VALIDATION.md。
 - Stack: Tauri 2 / Rust, React / TypeScript / Vite, Tailwind, Framer Motion, ECharts, React Flow, Zustand, one rusqlite backend with bundled SQLite.
 - Read docs/ARCHITECTURE.md before changing module boundaries and docs/DATABASE.md before persistence changes. Root documents are entry points.
 - Keep pages, domain rules, stores, repositories and system adapters separate. Never put all application logic in App.tsx.
@@ -14,6 +14,8 @@
 - Pages call Services/stores, Services call typed Repositories/IPC. All SQL lives in Rust database modules. Do not add a second SQL plugin or generic SQL/path IPC.
 - Preserve migration files after release; add new versions. Keep transactional writes, revision/version checks, foreign keys, legacy import protection, Backup API and failure recovery intact.
 - Never initialize over corrupt, future, unknown or recovery-pending data. Never copy an open WAL database as the sole backup method.
+- 当前迁移为 v6；004–006 已提交，不得改写。进程通过 ProcessHub/Windows Job Object，模型通过 RuntimeGate，协作通过 PlanHub，调度通过 Scheduler。恢复必须持有进程控制门闩、确认无进程/计划并获取模型门闩；恢复 staging 中暂停定时项。
+- 定时任务仅应用运行期间执行，用户显式启用；原子领取、错过策略、恢复/修改计划后暂停、崩溃不重发不得移除。记忆工具仅 text/memory.search/memory.save 白名单；禁止把任意 shell 作为自动化工具。
 
 ## Working in this workspace
 
@@ -65,7 +67,7 @@ PowerShell for the built-in terminal.
 - Frontend commands: npm run dev, npm run build, npm run typecheck, npm test, npm run test:e2e.
 - End-to-end checks build production assets and start a dedicated preview on port 4173 with installed Edge; keep the default two workers for reliable desktop-browser startup.
 - E2E global setup builds a feature-gated Rust data_bridge example. Integration tests substitute only the IPC transport and use actual SQLite repositories in marked test directories; do not enable this example in production.
-- 持久化修改后验证 v1/v2→v3 迁移、重启、回滚、备份恢复、损坏恢复及演示隔离。模型修改增加本机 HTTP 协议、超时/取消、凭据与用量测试。严格检查：cargo clippy --locked --all-targets --features test-harness -- -D warnings。
+- 持久化修改后验证 v1–v5→v6 迁移、重启、回滚、备份恢复、损坏恢复及演示隔离。模型修改增加本机 HTTP 协议、超时/取消、凭据与用量测试；运行时/自动化修改验证真实进程、依赖执行、原子领取、恢复暂停。严格检查：cargo clippy --locked --all-targets --features test-harness -- -D warnings。
 - Desktop commands: npm run tauri:dev, npm run tauri:build. Rust checks run via cargo fmt --check and cargo test in src-tauri.
 - Desktop scripts add the current user's .cargo/bin to the child PATH. rust-toolchain.toml pins the verified toolchain; README.md contains Windows prerequisites and output locations.
 - Commit exact dependency versions and lock files. Do not upgrade major versions without compatibility checks.

@@ -81,17 +81,12 @@ pub fn command(input: &StartInput) -> Result<CommandBuilder, String> {
                 "--color",
                 "never",
                 "--skip-git-repo-check",
+                "--",
                 &input.prompt,
             ]);
         } else {
-            cmd.args([
-                "--approval-mode",
-                "plan",
-                "--output-format",
-                "text",
-                "--prompt",
-                &input.prompt,
-            ]);
+            cmd.args(["--approval-mode", "plan", "--output-format", "text"]);
+            cmd.arg(format!("--prompt={}", input.prompt));
         }
         cmd
     };

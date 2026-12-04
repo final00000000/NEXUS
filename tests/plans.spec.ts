@@ -33,6 +33,11 @@ test('协作计划编辑、依赖执行、真实结果与重启持久化', async
     await expect(page.locator('.runtime-table')).toContainText('已成功')
     await page.getByRole('button', { name: '查看结果' }).click()
     await expect(page.locator('.plan-output').nth(1)).toContainText('持久化的真实输入')
+    await page.getByRole('button', { name: '保存到长期记忆', exact: true }).nth(1).click()
+    const memories = (await bridge.call('memory_request', {
+      request: { action: 'search', payload: { query: '持久化的真实输入', kind: null, offset: 0 } },
+    })) as { total: number }
+    expect(memories.total).toBe(1)
     await page.goto('about:blank')
     await bridge.stop()
     bridge = new Bridge(root)

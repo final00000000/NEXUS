@@ -95,6 +95,20 @@ pub fn create_v1(conn: &mut Connection) {
 }
 
 #[cfg(test)]
+pub fn create_at(conn: &mut Connection, version: usize) {
+    for (index, sql) in [V1, V2, V3, V4, V5, V6].iter().enumerate().take(version) {
+        conn.execute_batch(sql).unwrap();
+        conn.execute(
+            "INSERT INTO schema_migrations VALUES(?1,?2,?3)",
+            rusqlite::params![(index + 1) as i64, checksum(sql), super::now()],
+        )
+        .unwrap();
+    }
+    conn.pragma_update(None, "user_version", version as i64)
+        .unwrap();
+}
+
+#[cfg(test)]
 pub fn create_v2(conn: &mut Connection) {
     create_v1(conn);
     conn.execute_batch(V2).unwrap();

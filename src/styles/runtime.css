@@ -65,6 +65,11 @@
   border-radius: 8px;
   margin: 12px 0;
 }
+.plan-form-fields {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+}
 .dependency-options {
   display: flex;
   gap: 14px;

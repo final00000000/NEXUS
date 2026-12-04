@@ -49,7 +49,7 @@ export function AgentManager({ query }: { query: string }) {
                   <Bot size={23} />
                 </span>
                 <Badge>
-                  {executions?.runs.some((r) => r.agentId === agent.id && r.status === 'running')
+                  {executions?.activeAgentIds.includes(agent.id)
                     ? t('running')
                     : agent.status === 'disabled'
                       ? t('已禁用')

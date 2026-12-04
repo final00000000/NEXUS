@@ -1,5 +1,15 @@
 /** UI copy only. User-entered content is never passed through this catalog. */
 const bilingual = `
+关闭标签|Close tab
+画布草稿已保存，可在下方配置执行计划。|Canvas draft saved. Configure an execution plan below.
+暂无任务生命周期日志。详细输出请在上方执行历史中查看。|No task lifecycle logs yet. View detailed output in execution history above.
+进程执行统计|Process execution statistics
+实际终端和 CLI 执行记录 · 近 {0} 个 UTC 日期|Actual terminal and CLI runs over {0} UTC dates
+已结束 {0} 次|{0} completed
+成功 {0} 次|{0} succeeded
+平均耗时|Average duration
+EXEC_READ|Failed to read process output.
+EXEC_LINE_LIMIT|A single output line exceeded 64 KiB. The process was stopped.
 重试|Retry
 加载中…|Loading…
 人物|People
@@ -705,6 +715,8 @@ export const en: Record<string, string> = Object.fromEntries(
     }),
 )
 export const zh: Record<string, string> = {
+  EXEC_READ: '读取进程输出失败。',
+  EXEC_LINE_LIMIT: '单行输出超过 64 KiB，进程已停止。',
   MEMORY_DESKTOP: '本地记忆需要 NEXUS 桌面版。',
   MEMORY_INPUT: '请检查标题、正文、标签和关联数量。',
   MEMORY_LINK: '记忆不能关联自身。',

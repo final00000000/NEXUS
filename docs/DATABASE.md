@@ -1,10 +1,10 @@
 # SQLite 本地数据中心
 
-更新：2026-12-03。实际实现：src-tauri/src/database。使用唯一 rusqlite 连接，数据目录来自 Tauri app_data_dir（Windows 通常 `%APPDATA%\com.nexus.controlcenter`，以 Settings 显示为准），主文件 `nexus.sqlite`。数据库不放在工程或临时目录。测试使用独立目录。
+更新：2026-12-04。实际实现：src-tauri/src/database。使用唯一 rusqlite 连接，数据目录来自 Tauri app_data_dir（Windows 通常 `%APPDATA%\com.nexus.controlcenter`，以 Settings 显示为准），主文件 `nexus.sqlite`。数据库不放在工程或临时目录。测试使用独立目录。
 
 ## 结构与迁移
 
-当前 user_version=4。001_core.sql 创建业务表、schema_migrations、workspace_meta、activities、workflows；002_indexes.sql 添加检索索引；003_model_runtime.sql 新增 model_options、model_calls 以及 token_usage.usage_reported；004_execution.sql 新增 task_runs/run_logs。既有迁移未修改。每个 migration 在 IMMEDIATE 事务中执行并记录规范化换行后的 SHA-256、版本、应用时间；user_version 同事务更新。
+当前 user_version=6。001_core.sql 创建业务表；002_indexes.sql 添加检索索引；003_model_runtime.sql 新增模型能力/调用/用量报告标记；004_execution.sql 新增进程运行和日志；005_collaboration.sql 新增计划/运行/步骤；006_memory_automation.sql 新增记忆/关系/定时项/调度历史。每个 migration 在 IMMEDIATE 事务中执行并记录规范化换行后的 SHA-256、版本、应用时间；user_version 同事务更新。
 
 启动执行 integrity_check、foreign_key_check，验证已执行迁移的校验和及实际 sqlite_master 结构，拒绝未知数据库、未来版本、结构篡改。迁移前使用 Backup API 创建 pre-migration 备份。迁移失败不重置或吞错。未来变更必须追加 SQL migration，不能编辑已发布文件。
 
@@ -80,3 +80,12 @@ Phase 3 已接入 Windows Credential Manager。普通会话/草稿不是密钥�
 ## Phase 6
 
 当前迁移版本 6。006_memory_automation.sql 新增 memories、memory_links、schedules、schedule_runs。记忆更新和关联同事务提交，删除级联关联。定时项引用计划版本，领取与推进 next_run_at 原子提交；恢复在 staging 数据库暂停定时项后再执行 Backup API 替换。
+
+| 表            | 主要字段及关系                                                                                                                                  |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| memories      | id、title、kind、content、tags_json、source_ref、version、created_at、updated_at                                                                |
+| memory_links  | source_id/target_id 联合主键与级联 FK、label、created_at；拒绝自引用                                                                            |
+| schedules     | id、name、plan_id RESTRICT FK、plan_version、enabled、interval_seconds、missed_policy、next_run_at、version、created_at、updated_at             |
+| schedule_runs | id、schedule_id SET NULL FK、name、scheduled_at、status、plan_run_id SET NULL FK、error、created_at、finished_at；schedule_id/scheduled_at 唯一 |
+
+定时配置变更和记忆变更带版本校验；计划编辑事务中暂停引用它的定时项。恢复先在暂存库暂停全部定时项，再原子替换，失败仍使用原保护备份回滚。重启先收敛执行/计划状态，再将未完成调度标为中断；已经完成的计划结果同步到调度历史。

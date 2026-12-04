@@ -1,6 +1,6 @@
 # NEXUS
 
-个人 AI 数字世界控制台。Tauri 2 + React + TypeScript + Rust + SQLite。当前已推进到 Phase 3 模型中心，支持中文默认与中英文切换。
+个人 AI 数字世界控制台。Tauri 2 + React + TypeScript + Rust + SQLite。Phase 0–6 已实施，支持中文默认与中英文切换；实际验收和边界见 docs/VALIDATION.md。
 
 ## Windows 开发启动
 
@@ -37,14 +37,16 @@ cargo clippy --locked --all-targets --features test-harness -- -D warnings
 - 真实任务草稿创建、搜索、归档/恢复和删除；工作区名与偏好持久保存。
 - Dashboard 真实运行环境、本地任务、配置数量与 SQLite 用量统计。
 - 模型中心支持 Gemini / OpenAI / 自定义兼容端点、Windows 安全凭据、当前模型切换、输出上限与系统提示词、连接测试、文本请求与取消、调用历史。Agent Center 角色配置/模型关联 CRUD。
-- Memory 本地会话与用户消息 CRUD；Terminal 读取真实任务日志（无记录时为空）。
+- Memory 本地会话/消息、长期记忆/知识/人物/事件 CRUD、标签和中文子串搜索、关联、真实执行结果归档。
 - Analytics 聚合真实 token_usage，支持近 7/30 个 UTC 日期、成功率、调用时长与排行。
 - Settings 手动备份、每日自动备份开关、完整性检查、二次确认恢复；启动失败时可恢复备份。
-- React Flow 草稿添加节点、连接、移动、删除、保存；未保存离开提示。
-- Terminal 布局标签增删，保留原有角色/知识只读演示。
+- React Flow 草稿添加节点、连接、移动、删除、保存；转换为执行计划后配置 Agent/模型/条件/工具，查看运行历史和取消。
+- Terminal 真实 PowerShell ConPTY、多进程标签、命令执行、输入、输出、取消、历史和本次输入重执行；Codex/Gemini CLI 只读任务入口。
+- Agent Center 手动/模型建议拆解、依赖校验、Agent 分配、顺序调度与结果汇总。
+- 自动化间隔调度、暂停/启用、错过策略、触发历史；恢复与计划变更后暂停，原子领取防重复。
 - 明确标记且默认关闭的演示视图，用于预览未来的数据丰富状态。
 
-真实终端执行、Agent 调度、长期记忆检索和自动化属于后续阶段。模型配置保存不代表连接成功；需手动测试。Agent 配置保存不代表已经运行。
+模型配置保存不代表连接成功；需手动测试。Agent 在线状态来自实际运行记录。外部模型与 CLI 需要用户自行配置账户；自动验收只使用本机进程和本机 HTTP 服务，不使用用户付费服务。
 
 ## 模型使用
 
@@ -58,13 +60,17 @@ cargo clippy --locked --all-targets --features test-harness -- -D warnings
 
 ## 数据位置
 
-桌面：Tauri `app_data_dir/nexus.sqlite`，Windows 通常为 `%APPDATA%\com.nexus.controlcenter`，以 Settings 显示路径为准。SQLite WAL + 外键 + 事务；数据库版本为 3。旧 Phase 1 JSON 在首次启动时校验、保护并事务导入，原 JSON 不删除。备份位于同目录的 `backups` 文件夹，损坏恢复时原文件保留在 `recovery-original-*`。升级后不要用旧 Phase 1/2 程序继续编辑该工作区。
+桌面：Tauri `app_data_dir/nexus.sqlite`，Windows 通常为 `%APPDATA%\com.nexus.controlcenter`，以 Settings 显示路径为准。SQLite WAL + 外键 + 事务；数据库版本为 6。旧 JSON 在首次启动时校验、保护并事务导入，原 JSON 不删除。备份位于同目录的 `backups` 文件夹，损坏恢复时原文件保留在 `recovery-original-*`。升级前自动生成迁移保护备份；旧程序拒绝打开更新版本数据库。
 
-自动备份默认启用，在启动或写入时每天（UTC）生成一份；没有后台定时进程。手动恢复需选择已校验备份并输入 RESTORE，恢复前自动保护当前库。恢复入口只读取应用备份目录，当前不支持外部路径选择器。详细恢复策略与容量边界见 docs/DATABASE.md。
+自动备份默认启用，在启动或写入时每天（UTC）生成一份。手动恢复需选择已校验备份并输入 RESTORE，恢复前自动保护当前库。运行进程、计划或模型时拒绝恢复。恢复入口只读取应用备份目录，当前不支持外部路径选择器。详细策略见 docs/DATABASE.md。
 
 浏览器：当前 origin 的 `nexus.workspace.v1` localStorage。与桌面数据独立，清理站点数据会移除预览草稿。演示 fixture 不会写入工作区。不要在任务/工作流文本中保存凭据。
 
 ## 文档
+
+执行与自动化：Terminal 中指定本机绝对工作目录，CLI 需预先安装并配置。Codex 使用 read-only sandbox，Gemini 使用 plan 审批模式，这不是 OS 级沙箱；PowerShell 按当前用户权限执行。关闭应用终止进程，重启标记中断，不自动重发。常见凭据格式仅尽力脱敏，请勿输入密钥。
+
+协作计划最多 50 步，按依赖顺序执行，失败阻断下游；条件为文本包含判断。画布与执行计划独立保存。工具白名单为文本处理、记忆检索/保存。定时项须用户明确启用，间隔 1 分钟至 31 天，只在应用运行时工作；错过可跳过/合并补一次，领取后崩溃不重发，编辑计划和恢复会暂停相关定时项。
 
 - PRD.md：产品范围与验收。
 - docs/ARCHITECTURE.md：实际模块边界、数据流、安全与设计系统。
@@ -73,6 +79,9 @@ cargo clippy --locked --all-targets --features test-harness -- -D warnings
 - docs/PHASE1_AUDIT.md：工程审查与分级问题。
 - docs/PHASE2_IMPLEMENTATION.md：本地数据中心验收。
 - docs/PHASE3_IMPLEMENTATION.md：模型中心、双语与字体的实施与验收。
+- docs/PHASE4_IMPLEMENTATION.md：真实终端与 CLI 生命周期。
+- docs/PHASE5_IMPLEMENTATION.md：协作计划、调度和汇总。
+- docs/PHASE6_IMPLEMENTATION.md：记忆、知识关联与自动化。
 - docs/TECH_DEBT.md：未阻断交付的技术债。
 - docs/ENVIRONMENT.md：环境检查。
 - docs/PHASE-0-PLAN.md / docs/PHASE-1-PLAN.md：实施计划。

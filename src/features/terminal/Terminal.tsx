@@ -21,8 +21,15 @@ export default function Terminal() {
   const [taskId, setTaskId] = useState('')
   const [agentId, setAgentId] = useState('')
   const [last, setLast] = useState<StartRun | null>(null)
+  const [closed, setClosed] = useState<string[]>([])
   const runs = state.overview?.runs ?? []
-  const active = runs.find((r) => r.id === state.selected) ?? runs[0]
+  const active =
+    runs.find((r) => r.id === state.selected && !closed.includes(r.id)) ??
+    runs.find((r) => !closed.includes(r.id))
+  function select(id: string) {
+    setClosed((ids) => ids.filter((value) => value !== id))
+    state.select(id)
+  }
   async function start(input?: StartRun) {
     const request = input ?? {
       title:
@@ -70,14 +77,16 @@ export default function Terminal() {
       <section className="terminal-window">
         <div className="terminal-tabs" role="tablist" aria-label={t('终端会话')}>
           {runs
-            .filter((r) => r.status === 'running' || r.id === active?.id)
+            .filter(
+              (r) => !closed.includes(r.id) && (r.status === 'running' || r.id === active?.id),
+            )
             .map((r) => (
               <button
                 key={r.id}
                 role="tab"
                 aria-selected={r.id === active?.id}
                 className={`terminal-tab ${r.id === active?.id ? 'selected' : ''}`}
-                onClick={() => state.select(r.id)}
+                onClick={() => select(r.id)}
               >
                 <TerminalSquare size={14} />
                 {r.title}
@@ -101,6 +110,11 @@ export default function Terminal() {
                 <Button onClick={() => void start(last)} disabled={state.loading}>
                   <RotateCcw size={14} />
                   {t('重新执行上次输入')}
+                </Button>
+              )}
+              {active.status !== 'running' && (
+                <Button onClick={() => setClosed((ids) => [...ids, active.id])}>
+                  {t('关闭标签')}
                 </Button>
               )}
             </div>
@@ -136,7 +150,7 @@ export default function Terminal() {
                 {runs.map((r) => (
                   <tr key={r.id}>
                     <td>
-                      <button className="text-link" onClick={() => state.select(r.id)}>
+                      <button className="text-link" onClick={() => select(r.id)}>
                         {r.title}
                       </button>
                     </td>

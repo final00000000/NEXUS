@@ -18,6 +18,21 @@ impl ExecutionRepository {
     }
 }
 impl Database {
+    pub fn execution_overview(&self) -> Result<Value> {
+        self.ensure_usable()?;
+        let agents=self.conn.prepare("SELECT agent_id FROM task_runs WHERE status='running' AND agent_id IS NOT NULL UNION SELECT json_extract(n.value,'$.agentId') FROM plan_runs r JOIN json_each(r.nodes_json) n JOIN plan_steps s ON s.run_id=r.id AND s.node_id=json_extract(n.value,'$.id') WHERE r.status='running' AND s.status='running' AND json_extract(n.value,'$.agentId') IS NOT NULL").map_err(db_error)?.query_map([],|r|r.get::<_,String>(0)).map_err(db_error)?.collect::<rusqlite::Result<Vec<_>>>().map_err(db_error)?;
+        let count:i64=self.conn.query_row("SELECT (SELECT COUNT(*) FROM plan_runs WHERE status='running')+(SELECT COUNT(*) FROM task_runs WHERE status='running' AND id NOT IN (SELECT process_id FROM plan_steps WHERE status='running' AND process_id IS NOT NULL))",[],|r|r.get(0)).map_err(db_error)?;
+        Ok(json!({"runs":self.execution_runs()?,"activeAgentIds":agents,"activeTaskCount":count}))
+    }
+    pub fn execution_statistics(&self, days: u32) -> Result<Value> {
+        self.ensure_usable()?;
+        if ![7, 30].contains(&days) {
+            return Err("EXEC_INPUT".into());
+        }
+        let since = (chrono::Utc::now().date_naive() - chrono::Duration::days(i64::from(days) - 1))
+            .to_string();
+        self.conn.query_row("SELECT COUNT(*),COALESCE(SUM(status='success'),0),AVG(duration_ms) FROM task_runs WHERE created_at>=?1 AND status<>'running'",[since],|r|Ok(json!({"completed":r.get::<_,i64>(0)?,"succeeded":r.get::<_,i64>(1)?,"averageDurationMs":r.get::<_,Option<f64>>(2)?}))).map_err(db_error)
+    }
     pub fn execution_runs(&self) -> Result<Vec<RunRecord>> {
         self.ensure_usable()?;
         ExecutionRepository::list(&self.conn)
@@ -55,8 +70,24 @@ impl Database {
                 return Err("EXEC_TASK_MISSING".into());
             }
         }
-        self.conn.execute("INSERT INTO task_runs(id,task_id,agent_id,title,kind,cwd,status,created_at) VALUES(?1,?2,?3,?4,?5,?6,'running',?7)",params![id,input.task_id,input.agent_id,input.title,input.kind,input.cwd,now()]).map_err(db_error)?;
-        Ok(())
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(db_error)?;
+        tx.execute("INSERT INTO task_runs(id,task_id,agent_id,title,kind,cwd,status,created_at) VALUES(?1,?2,?3,?4,?5,?6,'running',?7)",params![id,input.task_id,input.agent_id,input.title,input.kind,input.cwd,now()]).map_err(db_error)?;
+        if let Some(task) = &input.task_id {
+            TaskLogRepository::append(
+                &tx,
+                &TaskLog {
+                    id: uuid::Uuid::new_v4().to_string(),
+                    task_id: task.clone(),
+                    log_level: "info".into(),
+                    content: format!("execution:{id} · running"),
+                    created_at: now(),
+                },
+            )?;
+        }
+        tx.commit().map_err(db_error)
     }
     pub fn execution_pid(&mut self, id: &str, pid: Option<u32>) -> Result<()> {
         self.conn
@@ -83,7 +114,31 @@ impl Database {
         duration: i64,
     ) -> Result<()> {
         self.ensure_usable()?;
-        self.conn.execute("UPDATE task_runs SET status=?2,exit_code=?3,error=?4,duration_ms=?5,finished_at=?6 WHERE id=?1 AND status='running'",params![id,status,code,error,duration,now()]).map_err(db_error)?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(db_error)?;
+        let changed=tx.execute("UPDATE task_runs SET status=?2,exit_code=?3,error=?4,duration_ms=?5,finished_at=?6 WHERE id=?1 AND status='running'",params![id,status,code,error,duration,now()]).map_err(db_error)?;
+        if changed == 1 {
+            let task: Option<String> = tx
+                .query_row("SELECT task_id FROM task_runs WHERE id=?1", [id], |r| {
+                    r.get(0)
+                })
+                .map_err(db_error)?;
+            if let Some(task_id) = task {
+                TaskLogRepository::append(
+                    &tx,
+                    &TaskLog {
+                        id: uuid::Uuid::new_v4().to_string(),
+                        task_id,
+                        log_level: if status == "failed" { "error" } else { "info" }.into(),
+                        content: format!("execution:{id} · {status}"),
+                        created_at: now(),
+                    },
+                )?;
+            }
+        }
+        tx.commit().map_err(db_error)?;
         self.auto_backup();
         Ok(())
     }

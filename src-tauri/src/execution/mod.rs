@@ -60,9 +60,12 @@ impl ProcessHub {
         emit: EventSink,
     ) -> Result<Value> {
         match request {
-            ExecutionRequest::Overview => Ok(
-                json!({"runs":with_db(&db,|d|d.execution_runs())?,"capabilities":commands::capabilities()}),
-            ),
+            ExecutionRequest::Overview => with_db(&db, |d| {
+                let mut value = d.execution_overview()?;
+                value["capabilities"] = json!(commands::capabilities());
+                Ok(value)
+            }),
+            ExecutionRequest::Statistics { days } => with_db(&db, |d| d.execution_statistics(days)),
             ExecutionRequest::Logs { id, after } => {
                 Ok(json!(with_db(&db, |d| d.execution_logs(&id, after))?))
             }
@@ -212,6 +215,7 @@ impl ProcessHub {
             kind: "changed".into(),
         });
         let mut outputs = vec![];
+        let interactive = input.kind == "shell";
         for mut reader in readers {
             let output_id = id.clone();
             let output_db = db.clone();
@@ -221,17 +225,43 @@ impl ProcessHub {
                 let mut buffer = [0u8; 4096];
                 let mut pending = Vec::new();
                 let mut total = 0;
+                let mut lines = String::new();
                 loop {
                     match reader.read(&mut buffer) {
-                        Ok(0) => break,
+                        Ok(0) => {
+                            if !lines.is_empty() {
+                                with_db(&output_db, |d| {
+                                    d.execution_output(&output_id, &redact(&lines))
+                                })
+                                .map_err(|_| "EXEC_RECORD_FAILED")?;
+                            }
+                            return Ok::<(), &str>(());
+                        }
                         Ok(size) => {
                             total += size;
                             if total > 2 * 1024 * 1024 {
                                 output_hub.fail(&output_id, "EXEC_OUTPUT_LIMIT");
-                                break;
+                                return Err("EXEC_OUTPUT_LIMIT");
                             }
                             pending.extend_from_slice(&buffer[..size]);
                             let text = decode(&mut pending);
+                            // Pipe output waits for a complete line so credential markers cannot
+                            // escape filtering when split across read boundaries. PTY prompts must
+                            // remain interactive and keep the documented best-effort filtering.
+                            let text = if interactive {
+                                text
+                            } else {
+                                lines.push_str(&text);
+                                if lines.len() > 65536 {
+                                    output_hub.fail(&output_id, "EXEC_LINE_LIMIT");
+                                    return Err("EXEC_LINE_LIMIT");
+                                }
+                                if let Some(end) = lines.rfind('\n') {
+                                    lines.drain(..=end).collect::<String>()
+                                } else {
+                                    String::new()
+                                }
+                            };
                             if !text.is_empty() {
                                 if with_db(&output_db, |d| {
                                     d.execution_output(&output_id, &redact(&text))
@@ -239,7 +269,7 @@ impl ProcessHub {
                                 .is_err()
                                 {
                                     output_hub.fail(&output_id, "EXEC_RECORD_FAILED");
-                                    break;
+                                    return Err("EXEC_RECORD_FAILED");
                                 }
                                 output_emit(RuntimeEvent {
                                     id: output_id.clone(),
@@ -247,7 +277,8 @@ impl ProcessHub {
                                 });
                             }
                         }
-                        Err(_) => break,
+                        Err(_) if interactive => return Ok(()), // ConPTY close ends its stream.
+                        Err(_) => return Err("EXEC_READ"),
                     }
                 }
             }));
@@ -273,11 +304,18 @@ impl ProcessHub {
                 .map(|s| (s.cancel, s.failure.clone()))
                 .unwrap_or((false, Some("EXEC_LOCK".into())));
             drop(session); // close ConPTY + job before joining the reader
+            let mut reader_error = None;
             for output in outputs {
-                let _ = output.join();
+                match output.join() {
+                    Ok(Ok(())) => {}
+                    Ok(Err(error)) => reader_error = Some(error.to_owned()),
+                    Err(_) => reader_error = Some("EXEC_READ".into()),
+                }
             }
             let code = status.as_ref().ok().map(|s| s.exit_code());
-            let error = failure.or_else(|| status.err().map(str::to_owned));
+            let error = failure
+                .or(reader_error)
+                .or_else(|| status.err().map(str::to_owned));
             let state = if error.is_some() {
                 "failed"
             } else if cancel {

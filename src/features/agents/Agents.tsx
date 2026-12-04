@@ -48,7 +48,7 @@ export default function Agents() {
           </Button>
         }
       />
-      <PhaseNotice phase={4}>
+      <PhaseNotice phase={5}>
         {t('Agent 配置保存在本地 SQLite，可在终端分配任务并查看真实执行状态。')}
       </PhaseNotice>
       <div className="section-toolbar">

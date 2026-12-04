@@ -1,4 +1,37 @@
-# Phase 0 / Phase 1 验证记录
+# NEXUS 验证记录
+
+## 2026-12-04：Phase 4–6 最终验收
+
+| 检查                  | 已执行结果                                                                                                |
+| --------------------- | --------------------------------------------------------------------------------------------------------- |
+| TypeScript / 前端构建 | npm run check 通过；最终桌面构建再次编译生产资源                                                          |
+| 前端单元测试          | 20/20，含静态双语词典覆盖、持久化、保存队列、错误与演示隔离                                               |
+| Rust 测试             | 41/41，真实 Windows 进程/PTY、SQLite、迁移、HTTP、凭据、协作、记忆、调度                                  |
+| 完整 E2E              | 14/14，Edge 1366×768、2 workers，2.1 分钟；其中定时用例实际等待一分钟触发                                 |
+| 最后局部回归          | 协作表单与结果保存改进后计划 E2E 1/1 再次通过（3.9 秒）                                                   |
+| Rust 静态检查         | cargo fmt --check、严格 Clippy --locked --all-targets --features test-harness -- -D warnings 通过         |
+| 格式/空白/依赖        | Prettier、git diff --check 通过；npm audit 0 vulnerabilities                                              |
+| Windows 构建          | Tauri release EXE 与 x64 NSIS 安装包生成成功                                                              |
+| 数据库升级            | v1/v2/v3/v4/v5→v6 测试通过；已发布 001–003 迁移未修改                                                     |
+| 原生启动与用户库      | release EXE 实际启动并响应，窗口标题 NEXUS · AI 控制中心；用户库 v3→v6，integrity_check=ok；重启后仍为 v6 |
+| 用户数据保留          | 原有 1 条任务完整行 SHA-256 升级前后及重启后相同；模型/Agent 仍为 0，没有导入验收数据                     |
+| 视觉检查              | 已查看真实测试数据的 Memory/Workflow 1366×768 截图；八页双语、字号和无横向溢出由 E2E 验证                 |
+
+本轮测试覆盖：真实命令退出码/输出/取消/超时、ConPTY 实际输入（断言拼接后的输出而非回显）、跨读取边界凭据过滤；DAG 环与缺失依赖、模型→Agent 上下文、失败阻断、取消、历史与备份；记忆 CRUD/标签搜索/关联回滚/重启、工作流归档检索；定时领取不重复/错过周期/崩溃不重发/编辑暂停/恢复暂停。
+
+自查修复：删除计划后仍展示历史、动态表单可访问名称、执行日志收尾失败反馈、完整分页读取协作 CLI 输出、模型型 Agent 在线状态、避免计划与子进程重复计数、真实执行耗时统计、任务生命周期日志、关闭已结束终端标签、过时阶段提示、表单忙时禁改与模态错误展示、CLI prompt 参数边界。
+
+未执行或不宣称通过：用户付费模型/CLI 账户调用、原生窗口逐控件自动点击、NSIS 安装/卸载、商业代码签名、所有显示器的 ClearType 观感、macOS/Linux。原生窗口访问工具此前拒绝访问，当前使用真实 Rust/SQLite/HTTP/进程集成、Edge UI 及原生启动/重启证据，不将浏览器测试称为原生点击验收。
+
+能力边界详见 TECH_DEBT.md；没有已知未处理 P0/P1。阶段交付见 PHASE4_IMPLEMENTATION.md、PHASE5_IMPLEMENTATION.md、PHASE6_IMPLEMENTATION.md。
+
+最终产物（2026-12-04）：
+
+- `src-tauri/target/release/nexus-desktop.exe`：14,727,680 字节，SHA-256 `67017DD7E09BC6AFCFC135CF315859CD5512477FA433E171AAE1533256D38C25`。
+- `src-tauri/target/release/bundle/nsis/NEXUS_0.1.0_x64-setup.exe`：3,945,827 字节，SHA-256 `E7A70589BB5016CA5762980D29C77EAD70327804D6BDD06E1A7243E5AFCCB53E`。
+- 用户迁移前保护备份已生成；原任务完整行 SHA-256 在升级/重启前后均为 `a529ce6e6db162908a88106bb32a38b9047c2a668519d15f13ac0eecd54a01a0`。验收没有修改该任务正文。
+
+## Phase 0 / Phase 1 历史验证
 
 > 2026-12-03：当前 Phase 3 验收见 [PHASE3_IMPLEMENTATION.md](PHASE3_IMPLEMENTATION.md)。20 项前端测试、29 项 Rust 测试、10 项完整 E2E、TypeScript、Vite、严格 Clippy、格式检查和 Windows EXE/NSIS 构建通过。模型协议实测使用本机 HTTP 服务，Windows 系统凭据使用独立测试条目；未调用用户付费模型。
 

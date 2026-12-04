@@ -71,7 +71,7 @@ export function TaskHistory() {
           ))}
         </div>
       ) : (
-        <p className="field-hint">{t('暂无执行日志。Phase 4 接入真实进程后由运行时写入。')}</p>
+        <p className="field-hint">{t('暂无任务生命周期日志。详细输出请在上方执行历史中查看。')}</p>
       )}
     </section>
   )

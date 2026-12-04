@@ -55,8 +55,12 @@ impl PlanHub {
         match request {
             PlanRequest::Overview => with_db(&db, |d| d.plan_overview()),
             PlanRequest::Steps { id } => Ok(json!(with_db(&db, |d| d.plan_steps(&id))?)),
-            PlanRequest::Save(input) => Ok(json!(with_db(&db, |d| d.plan_save(input))?)),
+            PlanRequest::Save(input) => {
+                let _control = processes.guard()?;
+                Ok(json!(with_db(&db, |d| d.plan_save(input))?))
+            }
             PlanRequest::Delete { id, version } => {
+                let _control = processes.guard()?;
                 with_db(&db, |d| d.plan_delete(&id, version))?;
                 Ok(Value::Null)
             }
@@ -349,10 +353,18 @@ async fn execute_step(
                             format!("EXEC_EXIT_{}", record.exit_code.unwrap_or(1))
                         }));
                     }
-                    let output = with_db(db, |d| d.execution_logs(&id, 0))?
-                        .into_iter()
-                        .map(|l| l.content)
-                        .collect::<String>();
+                    let mut output = String::new();
+                    let mut cursor = 0;
+                    while output.chars().count() < 16000 {
+                        let logs = with_db(db, |d| d.execution_logs(&id, cursor))?;
+                        if logs.is_empty() {
+                            break;
+                        }
+                        for line in logs {
+                            cursor = line.seq;
+                            output.push_str(&line.content);
+                        }
+                    }
                     return Ok((output, true));
                 }
                 if *cancel.borrow() {

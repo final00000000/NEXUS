@@ -58,10 +58,29 @@ fn real_process_output_exit_reopen_and_failure() {
     let row = wait(&hub, &db, &failed);
     assert_eq!(row.status, "failed");
     assert_eq!(row.exit_code, Some(7));
+    let stats = with_db(&db, |d| d.execution_statistics(7)).unwrap();
+    assert_eq!(stats["completed"], 2);
+    assert_eq!(stats["succeeded"], 1);
+    assert!(stats["averageDurationMs"].as_f64().unwrap() > 0.0);
     *db.lock().unwrap() = None;
     let reopened = Database::open(root.path()).unwrap();
     assert_eq!(reopened.execution_runs().unwrap().len(), 2);
     assert!(!reopened.execution_logs(&id, 0).unwrap().is_empty());
+}
+
+#[test]
+fn pipe_credentials_split_between_reads_are_redacted() {
+    let (root, db, hub) = setup();
+    let id=hub.start(db.clone(),input(root.path(),"[Console]::Write('api_'); Start-Sleep -Milliseconds 150; [Console]::WriteLine('key=not-a-real-secret'); [Console]::Write('final output')"),Arc::new(|_|{})).unwrap();
+    assert_eq!(wait(&hub, &db, &id).status, "success");
+    let text = with_db(&db, |d| d.execution_logs(&id, 0))
+        .unwrap()
+        .into_iter()
+        .map(|l| l.content)
+        .collect::<String>();
+    assert!(text.contains("[REDACTED]"));
+    assert!(!text.contains("not-a-real-secret"));
+    assert!(text.contains("final output"));
 }
 #[test]
 fn cancellation_timeout_invalid_directory_and_interruption() {
@@ -135,7 +154,7 @@ fn interactive_pty_input_resize_and_stop() {
         db.clone(),
         ExecutionRequest::Write {
             id: id.clone(),
-            text: "Write-Output 'PTY_OK'\r".into(),
+            text: "Write-Output ('PTY_' + 'OK')\r".into(),
         },
         sink,
     )
