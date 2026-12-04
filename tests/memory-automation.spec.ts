@@ -8,7 +8,7 @@ test('长期记忆 CRUD、中文搜索、人物关联与重启恢复', async ({ 
   await mkdir(root, { recursive: true })
   await writeFile(path.join(root, '.nexus-test-harness'), '')
   let bridge = new Bridge(root)
-  await bind(page, (command, args) => bridge.call(command, args))
+  await bind(page, () => bridge)
   try {
     await page.goto('/')
     await page.getByRole('button', { name: '长期记忆', exact: true }).click()
@@ -61,7 +61,7 @@ test('画布计划、记忆工具、真实定时执行与恢复暂停', async ({
   await mkdir(root, { recursive: true })
   await writeFile(path.join(root, '.nexus-test-harness'), '')
   const bridge = new Bridge(root)
-  await bind(page, (command, args) => bridge.call(command, args))
+  await bind(page, () => bridge)
   try {
     await page.goto('/')
     await page.getByRole('button', { name: '工作流', exact: true }).click()

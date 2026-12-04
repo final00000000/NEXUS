@@ -3,7 +3,10 @@ mod tests;
 pub mod types;
 use crate::{
     database::Result,
-    execution::{with_db, EventSink, ProcessHub, SharedDatabase},
+    execution::{
+        types::{RuntimeEvent, RuntimeEventKind},
+        with_db, EventSink, ProcessHub, SharedDatabase,
+    },
     model_runtime::RuntimeGate,
     orchestration::PlanHub,
 };
@@ -32,7 +35,14 @@ impl Scheduler {
         if plans.active() || gate.is_active() {
             return Ok(());
         }
-        if let Some((id, plan)) = with_db(db, |d| d.schedule_claim(at))? {
+        let (claim, changed) = with_db(db, |d| d.schedule_claim_with_changes(at))?;
+        if changed {
+            emit(RuntimeEvent {
+                id: String::new(),
+                kind: RuntimeEventKind::Schedule,
+            });
+        }
+        if let Some((id, plan)) = claim {
             let result = plans.start(
                 db.clone(),
                 processes.clone(),
@@ -41,6 +51,10 @@ impl Scheduler {
                 emit.clone(),
             );
             with_db(db, |d| d.schedule_dispatched(&id, &result))?;
+            emit(RuntimeEvent {
+                id,
+                kind: RuntimeEventKind::Schedule,
+            });
         }
         Ok(())
     }
@@ -59,8 +73,19 @@ impl Scheduler {
                 if db.lock().is_ok_and(|d| d.is_some()) {
                     let result =
                         Self::tick(&db, &processes, &plans, &gate, &emit, chrono::Utc::now());
-                    if let Ok(mut error) = this.error.lock() {
-                        *error = result.err();
+                    let changed = if let Ok(mut error) = this.error.lock() {
+                        let next = result.err();
+                        let changed = *error != next;
+                        *error = next;
+                        changed
+                    } else {
+                        false
+                    };
+                    if changed {
+                        emit(RuntimeEvent {
+                            id: String::new(),
+                            kind: RuntimeEventKind::Schedule,
+                        });
                     }
                 }
                 std::thread::sleep(std::time::Duration::from_secs(1));

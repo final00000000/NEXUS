@@ -60,11 +60,12 @@ impl ProcessHub {
         emit: EventSink,
     ) -> Result<Value> {
         match request {
-            ExecutionRequest::Overview => with_db(&db, |d| {
-                let mut value = d.execution_overview()?;
+            ExecutionRequest::Overview => {
+                let mut value = with_db(&db, |d| d.execution_overview())?;
+                // PATH filesystem checks must not hold the database lock.
                 value["capabilities"] = json!(commands::capabilities());
                 Ok(value)
-            }),
+            }
             ExecutionRequest::Statistics { days } => with_db(&db, |d| d.execution_statistics(days)),
             ExecutionRequest::Logs { id, after } => {
                 Ok(json!(with_db(&db, |d| d.execution_logs(&id, after))?))
@@ -192,6 +193,10 @@ impl ProcessHub {
                 with_db(&db, |d| {
                     d.execution_finish(&id, "failed", None, Some(&e), 0)
                 })?;
+                emit(RuntimeEvent {
+                    id,
+                    kind: RuntimeEventKind::Changed,
+                });
                 return Err(e);
             }
         };
@@ -212,7 +217,7 @@ impl ProcessHub {
         drop(sessions);
         emit(RuntimeEvent {
             id: id.clone(),
-            kind: "changed".into(),
+            kind: RuntimeEventKind::Changed,
         });
         let mut outputs = vec![];
         let interactive = input.kind == "shell";
@@ -273,7 +278,7 @@ impl ProcessHub {
                                 }
                                 output_emit(RuntimeEvent {
                                     id: output_id.clone(),
-                                    kind: "output".into(),
+                                    kind: RuntimeEventKind::Output,
                                 });
                             }
                         }
@@ -338,13 +343,13 @@ impl ProcessHub {
             {
                 emit(RuntimeEvent {
                     id: run_id.clone(),
-                    kind: "recordError".into(),
+                    kind: RuntimeEventKind::RecordError,
                 });
             }
             hub.active.fetch_sub(1, std::sync::atomic::Ordering::AcqRel);
             emit(RuntimeEvent {
                 id: run_id,
-                kind: "changed".into(),
+                kind: RuntimeEventKind::Changed,
             });
         });
         Ok(id)

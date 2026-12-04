@@ -91,3 +91,13 @@ Agent Center / PlanPanel → planService → planRepository → plan_request →
 ## Phase 6 记忆与调度服务
 
 MemoryLibrary/SchedulePanel → 独立 Service → typed Repository → memory_request/schedule_request → Rust Repository。Scheduler 在应用存活期间检查到期项，复用 PlanHub 与 ProcessHub 控制门闩；数据库恢复前暂停定时项。详见 PHASE6_IMPLEMENTATION.md。
+
+## 运行事件与查询回补（2026-12-04）
+
+`RuntimeEventKind` / `src/domain/runtime.ts` 定义 `nexus-runtime` 通知，前端仅由 `runtimeRepository` 订阅，`runtimeService.watchRuntime` 管理生命周期。事件仅含 id/kind，不含日志正文、模型输入输出或凭据。通知不替代 Repository 查询，所有页面仍经 Service 读取已提交的数据。
+
+进程输出/状态、计划开始/步骤/结束、计划编辑、调度领取/跳过/错误、模型调用完成和恢复均产生通知。数据库操作返回后才发送事件；PATH 能力探测移出数据库锁。突发事件按 100 ms 合并，每个观察者只允许一个查询，查询中到达的事件触发后续读取。终端继续按序号读取非空分页，直到补齐最后一页。
+
+正常事件连接每 30 秒回补一次，订阅失败时每 1.5 秒查询并重试订阅；窗口回到前台立即回补。组件卸载释放监听器/定时器，丢弃迟到响应；晚到的订阅也会释放。读取错误与操作错误分离，成功读取只清除对应读取错误。
+
+E2E 桥转发真实 Rust 事件和原有 IPC 结果，stdout 完整行持锁写入，避免工作线程通知与命令响应交错。替换的仍只是传输层，业务数据来自正式 SQLite/执行服务，桥不编入生产。

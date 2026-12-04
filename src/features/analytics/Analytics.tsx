@@ -4,6 +4,8 @@ import { Activity, BarChart3, CheckCircle2, Clock3, Zap } from 'lucide-react'
 import { useWorkspace } from '../../stores/workspaceStore'
 import { useData } from '../../stores/dataStore'
 import { executionService } from '../../services/executionService'
+import { watchRuntime } from '../../services/runtimeService'
+import { errorMessage } from '../../stores/dataStore'
 import { desktop } from '../../services/platform'
 import type { ExecutionContract } from '../../domain/execution'
 import { DataStatus } from '../../components/DataStatus'
@@ -225,22 +227,16 @@ function ExecutionStatistics({ days }: { days: 7 | 30 }) {
   const [error, setError] = useState('')
   useEffect(() => {
     if (!desktop) return
-    let disposed = false
     setData(null)
-    void executionService
-      .statistics(days)
-      .then((value) => {
-        if (!disposed) {
-          setData(value)
-          setError('')
-        }
-      })
-      .catch((e) => {
-        if (!disposed) setError(String(e))
-      })
-    return () => {
-      disposed = true
-    }
+    return watchRuntime({
+      kinds: ['changed', 'recordError', 'restored'],
+      read: () => executionService.statistics(days),
+      onData: (value) => {
+        setData(value)
+        setError('')
+      },
+      onError: (e) => setError(errorMessage(e)),
+    })
   }, [days])
   return (
     <section className="panel section-space runtime-history">

@@ -714,6 +714,11 @@ export const en: Record<string, string> = Object.fromEntries(
       return [line.slice(0, at), line.slice(at + 1)]
     }),
 )
+Object.assign(en, {
+  终端标签已关闭: 'Terminal tabs closed',
+  '从下方执行历史重新打开输出，或新建终端任务。':
+    'Reopen output from the history below, or start a new terminal task.',
+})
 export const zh: Record<string, string> = {
   EXEC_READ: '读取进程输出失败。',
   EXEC_LINE_LIMIT: '单行输出超过 64 KiB，进程已停止。',

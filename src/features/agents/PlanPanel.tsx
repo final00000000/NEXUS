@@ -7,6 +7,7 @@ import { useI18n } from '../../i18n'
 import { planService } from '../../services/planService'
 import { modelService, modelError } from '../../services/modelService'
 import { memoryService } from '../../services/memoryService'
+import { watchRuntime } from '../../services/runtimeService'
 import { desktop } from '../../services/platform'
 import { useWorkspace } from '../../stores/workspaceStore'
 import { useData } from '../../stores/dataStore'
@@ -44,57 +45,40 @@ export function PlanPanel({
   const [steps, setSteps] = useState<PlanStep[]>([])
   const [removing, setRemoving] = useState<Plan | null>(null)
   const [error, setError] = useState('')
+  const [readError, setReadError] = useState('')
+  const [stepError, setStepError] = useState('')
   const [busy, setBusy] = useState(false)
   const [plannerModel, setPlannerModel] = useState('')
   const [objective, setObjective] = useState('')
   const runId = run?.id
   useEffect(() => {
+    setSteps([])
+    setStepError('')
     if (!runId) return
-    let disposed = false
-    let reading = false
-    const poll = async () => {
-      if (reading) return
-      reading = true
-      try {
-        const value = await planService.steps(runId)
-        if (!disposed) setSteps(value)
-      } catch (e) {
-        if (!disposed) setError(String(e))
-      } finally {
-        reading = false
-      }
-    }
-    void poll()
-    const timer = setInterval(() => void poll(), 1500)
-    return () => {
-      disposed = true
-      clearInterval(timer)
-    }
+    return watchRuntime({
+      kinds: ['plan', 'restored'],
+      id: runId,
+      read: () => planService.steps(runId),
+      onData: (value) => {
+        setSteps(value)
+        setStepError('')
+      },
+      onError: (e) => setStepError(modelError(e)),
+    })
   }, [runId])
   const refresh = useCallback(async () => {
     if (desktop) setOverview(await planService.overview())
   }, [])
   useEffect(() => {
-    let disposed = false
-    let reading = false
-    const poll = async () => {
-      if (!desktop || reading) return
-      reading = true
-      try {
-        const next = await planService.overview()
-        if (!disposed) setOverview(next)
-      } catch (e) {
-        if (!disposed) setError(String(e))
-      } finally {
-        reading = false
-      }
-    }
-    void poll()
-    const timer = setInterval(() => void poll(), 1500)
-    return () => {
-      disposed = true
-      clearInterval(timer)
-    }
+    return watchRuntime({
+      kinds: ['plan', 'plansChanged', 'restored'],
+      read: () => planService.overview(),
+      onData: (next) => {
+        setOverview(next)
+        setReadError('')
+      },
+      onError: (e) => setReadError(modelError(e)),
+    })
   }, [])
   const action = async (fn: () => Promise<unknown>) => {
     setBusy(true)
@@ -177,9 +161,9 @@ export function PlanPanel({
           </Button>
         }
       />
-      {error && (
+      {(error || readError || stepError) && (
         <p role="alert" className="error-banner">
-          {t(error)}
+          {t(error || readError || stepError)}
         </p>
       )}
       {plans.length ? (
@@ -502,9 +486,9 @@ export function PlanPanel({
       </Modal>
       <Modal open={!!run} onClose={() => setRun(null)} title={t('执行结果')} wide>
         <div className="modal-body">
-          {error && (
+          {(error || stepError) && (
             <p role="alert" className="error-banner">
-              {t(error)}
+              {t(error || stepError)}
             </p>
           )}
           {steps.map((s) => (

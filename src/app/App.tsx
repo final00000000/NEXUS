@@ -18,6 +18,7 @@ import { Dashboard } from '../features/dashboard/Dashboard'
 import { Button, Modal } from '../components/ui'
 import { useData } from '../stores/dataStore'
 import { useExecution } from '../stores/executionStore'
+import { watchRuntime } from '../services/runtimeService'
 const Agents = lazy(() => import('../features/agents/Agents'))
 const Models = lazy(() => import('../features/models/Models'))
 const Terminal = lazy(() => import('../features/terminal/Terminal'))
@@ -58,13 +59,17 @@ function WorkspaceApp() {
     void initialize()
   }, [initialize])
   useEffect(() => {
-    if (ready) void useData.getState().refresh()
+    if (!ready) return
+    return watchRuntime({
+      kinds: ['model', 'restored'],
+      read: () => useData.getState().refresh(),
+      onData: () => {},
+      onError: () => {}, // The data store reports query failures.
+    })
   }, [ready])
   useEffect(() => {
     if (!ready) return
-    void useExecution.getState().refresh()
-    const timer = window.setInterval(() => void useExecution.getState().refresh(), 1000)
-    return () => clearInterval(timer)
+    return useExecution.getState().watch()
   }, [ready])
   useEffect(() => {
     document.documentElement.dataset.theme = snapshot.preferences.theme

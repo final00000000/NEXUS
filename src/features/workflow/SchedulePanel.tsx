@@ -3,6 +3,8 @@ import type { Schedule, ScheduleInput, ScheduleOverview } from '../../domain/aut
 import type { Plan } from '../../domain/plans'
 import { scheduleService } from '../../services/scheduleService'
 import { planService } from '../../services/planService'
+import { watchRuntime } from '../../services/runtimeService'
+import { errorMessage } from '../../stores/dataStore'
 import { desktop } from '../../services/platform'
 import { useWorkspace } from '../../stores/workspaceStore'
 import { useI18n } from '../../i18n'
@@ -16,6 +18,7 @@ export function SchedulePanel() {
   const [removing, setRemoving] = useState<Schedule | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [readError, setReadError] = useState('')
   const refresh = useCallback(async () => {
     if (!desktop || demo) return
     const [next, definitions] = await Promise.all([
@@ -26,32 +29,17 @@ export function SchedulePanel() {
     setPlans(definitions.plans)
   }, [demo])
   useEffect(() => {
-    let disposed = false
-    let reading = false
-    const poll = async () => {
-      if (!desktop || demo || reading) return
-      reading = true
-      try {
-        const [next, definitions] = await Promise.all([
-          scheduleService.overview(),
-          planService.overview(),
-        ])
-        if (!disposed) {
-          setData(next)
-          setPlans(definitions.plans)
-        }
-      } catch (e) {
-        if (!disposed) setError(String(e))
-      } finally {
-        reading = false
-      }
-    }
-    void poll()
-    const timer = setInterval(() => void poll(), 3000)
-    return () => {
-      disposed = true
-      clearInterval(timer)
-    }
+    if (demo) return
+    return watchRuntime({
+      kinds: ['schedule', 'plan', 'plansChanged', 'restored'],
+      read: () => Promise.all([scheduleService.overview(), planService.overview()]),
+      onData: ([next, definitions]) => {
+        setData(next)
+        setPlans(definitions.plans)
+        setReadError('')
+      },
+      onError: (e) => setReadError(errorMessage(e)),
+    })
   }, [demo])
   const act = async (fn: () => Promise<unknown>) => {
     setBusy(true)
@@ -60,7 +48,7 @@ export function SchedulePanel() {
       await fn()
       await refresh()
     } catch (e) {
-      setError(String(e))
+      setError(errorMessage(e))
     } finally {
       setBusy(false)
     }
@@ -91,9 +79,9 @@ export function SchedulePanel() {
       <p className="runtime-hint">
         {t('计划修改或数据库恢复后，相关定时项会暂停，请检查后重新启用。')}
       </p>
-      {(error || data.error) && (
+      {(error || readError || data.error) && (
         <p role="alert" className="error-banner">
-          {t(error || data.error || '')}
+          {t(error || readError || data.error || '')}
         </p>
       )}
       {data.schedules.length ? (

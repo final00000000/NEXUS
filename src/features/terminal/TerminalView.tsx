@@ -3,17 +3,19 @@ import { Terminal as XTerminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import { executionService } from '../../services/executionService'
+import { watchRuntime } from '../../services/runtimeService'
+import { errorMessage } from '../../stores/dataStore'
 import { useI18n } from '../../i18n'
 export function TerminalView({ id, interactive }: { id: string; interactive: boolean }) {
   const t = useI18n()
   const host = useRef<HTMLDivElement>(null)
   const [error, setError] = useState('')
+  const [readError, setReadError] = useState('')
   const enabled = useRef(interactive)
   enabled.current = interactive
   useEffect(() => {
     if (!host.current) return
     let disposed = false
-    let reading = false
     let cursor = 0
     const terminal = new XTerminal({
       fontFamily: 'Consolas, "Microsoft YaHei UI", monospace',
@@ -28,6 +30,7 @@ export function TerminalView({ id, interactive }: { id: string; interactive: boo
     terminal.loadAddon(fit)
     terminal.open(host.current)
     setError('')
+    setReadError('')
     const fitScreen = () => {
       if (disposed || !host.current?.clientWidth) return
       fit.fit()
@@ -35,7 +38,7 @@ export function TerminalView({ id, interactive }: { id: string; interactive: boo
         void executionService
           .resize(id, Math.max(20, terminal.cols), Math.max(5, terminal.rows))
           .catch((e: unknown) => {
-            if (!disposed && !String(e).includes('EXEC_FINISHED')) setError(String(e))
+            if (!disposed && !errorMessage(e).includes('EXEC_FINISHED')) setError(errorMessage(e))
           })
     }
     const observer = new ResizeObserver(fitScreen)
@@ -44,30 +47,26 @@ export function TerminalView({ id, interactive }: { id: string; interactive: boo
     const input = terminal.onData((text) => {
       if (enabled.current)
         void executionService.write(id, text).catch((e: unknown) => {
-          if (!disposed) setError(String(e))
+          if (!disposed) setError(errorMessage(e))
         })
     })
-    const read = async () => {
-      if (disposed || reading) return
-      reading = true
-      try {
-        const lines = await executionService.logs(id, cursor)
-        if (!disposed)
-          for (const line of lines) {
-            terminal.write(line.content)
-            cursor = line.seq
-          }
-      } catch (e) {
-        if (!disposed) setError(String(e))
-      } finally {
-        reading = false
-      }
-    }
-    void read()
-    const timer = window.setInterval(() => void read(), 250)
+    const stop = watchRuntime({
+      kinds: ['output', 'changed', 'recordError', 'restored'],
+      id,
+      read: () => executionService.logs(id, cursor),
+      onData: (lines) => {
+        setReadError('')
+        for (const line of lines) {
+          terminal.write(line.content)
+          cursor = line.seq
+        }
+      },
+      hasMore: (lines) => lines.length > 0,
+      onError: (e) => setReadError(errorMessage(e)),
+    })
     return () => {
       disposed = true
-      clearInterval(timer)
+      stop()
       observer.disconnect()
       input.dispose()
       terminal.dispose()
@@ -75,9 +74,9 @@ export function TerminalView({ id, interactive }: { id: string; interactive: boo
   }, [id])
   return (
     <>
-      {error && (
+      {(error || readError) && (
         <p role="alert" className="form-error">
-          {t(error)}
+          {t(error || readError)}
         </p>
       )}
       <div ref={host} className="live-terminal" aria-label={t('实时终端输出')} />

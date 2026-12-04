@@ -6,6 +6,7 @@ pub mod model_runtime;
 pub mod orchestration;
 mod storage;
 
+use execution::types::{RuntimeEvent, RuntimeEventKind};
 use serde::Serialize;
 use std::sync::{Arc, Mutex};
 use tauri::{Emitter, Manager, State};
@@ -108,7 +109,21 @@ async fn data_request(
         } else {
             None
         };
-        with_database(&app, &app.state::<AppState>(), |db| db.request(request))
+        let restoring = matches!(
+            &request,
+            database::models::DataRequest::RestoreBackup { .. }
+        );
+        let value = with_database(&app, &state, |db| db.request(request))?;
+        if restoring {
+            let _ = app.emit(
+                "nexus-runtime",
+                RuntimeEvent {
+                    id: String::new(),
+                    kind: RuntimeEventKind::Restored,
+                },
+            );
+        }
+        Ok(value)
     })
     .await
     .map_err(|_| "数据库任务异常退出。".to_owned())?
@@ -188,11 +203,21 @@ async fn schedule_request(
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         let _control = state.process_hub.guard()?;
+        let changed = !matches!(&request, automation::types::ScheduleRequest::Overview);
         let mut value = with_database(&app, &state, |db| db.schedule_request(request))?;
         if let Some(object) = value.as_object_mut() {
             object.insert(
                 "error".into(),
                 serde_json::json!(*state.scheduler.error.lock().map_err(|_| "SCHEDULE_LOCK")?),
+            );
+        }
+        if changed {
+            let _ = app.emit(
+                "nexus-runtime",
+                RuntimeEvent {
+                    id: String::new(),
+                    kind: RuntimeEventKind::Schedule,
+                },
             );
         }
         Ok(value)
@@ -299,6 +324,13 @@ async fn model_call(
             db.finish_model_call(&id, &result, duration)
         })
         .map_err(|_| "MODEL_RECORD_FAILED: 调用已结束但记录保存失败，请勿直接重试以免重复计费。")?;
+        let _ = app.emit(
+            "nexus-runtime",
+            RuntimeEvent {
+                id: id.clone(),
+                kind: RuntimeEventKind::Model,
+            },
+        );
         let generated = result?;
         Ok(model_runtime::CallResult {
             call_id: id,

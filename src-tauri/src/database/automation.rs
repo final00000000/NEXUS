@@ -85,6 +85,15 @@ impl Database {
         }
     }
     // Claim and advance the due time in one transaction; never replay a claimed occurrence.
+    pub fn schedule_claim_with_changes(
+        &mut self,
+        at: chrono::DateTime<chrono::Utc>,
+    ) -> Result<(Option<(String, Plan)>, bool)> {
+        let before = self.conn.total_changes();
+        let claim = self.schedule_claim(at)?;
+        // Includes missed/invalid occurrences and synchronization of completed runs.
+        Ok((claim, self.conn.total_changes() != before))
+    }
     pub fn schedule_claim(
         &mut self,
         at: chrono::DateTime<chrono::Utc>,

@@ -12,6 +12,7 @@
 - 模型请求使用独立 Rust 服务与 reqwest，HTTPS（本机回环可用 HTTP）、禁止重定向/自动重试、60 秒超时、2 MB 响应上限。数据库锁不得覆盖网络等待；配置变更/恢复必须遵守 RuntimeGate。不要为了测试调用用户付费模型。
 - 界面文案通过 src/i18n 词典，默认 zh-CN；语言偏好存入现有 preferences。插值和用户数据不翻译；新文案需补齐英文词典。
 - Pages call Services/stores, Services call typed Repositories/IPC. All SQL lives in Rust database modules. Do not add a second SQL plugin or generic SQL/path IPC.
+- 运行通知经 runtimeRepository / runtimeService.watchRuntime；只携带 id/kind，数据库提交并释放锁后发送。保持事件合并、串行查询、迟到订阅清理、断线回补和终端游标补页；不要重新添加各页高频轮询。Rust 事件枚举与 src/domain/runtime.ts 保持一致。
 - Preserve migration files after release; add new versions. Keep transactional writes, revision/version checks, foreign keys, legacy import protection, Backup API and failure recovery intact.
 - Never initialize over corrupt, future, unknown or recovery-pending data. Never copy an open WAL database as the sole backup method.
 - 当前迁移为 v6；004–006 已提交，不得改写。进程通过 ProcessHub/Windows Job Object，模型通过 RuntimeGate，协作通过 PlanHub，调度通过 Scheduler。恢复必须持有进程控制门闩、确认无进程/计划并获取模型门闩；恢复 staging 中暂停定时项。

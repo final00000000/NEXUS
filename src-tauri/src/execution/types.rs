@@ -64,5 +64,18 @@ pub enum ExecutionRequest {
 #[serde(rename_all = "camelCase")]
 pub struct RuntimeEvent {
     pub id: String,
-    pub kind: String,
+    pub kind: RuntimeEventKind,
+}
+
+#[derive(Clone, Copy, Serialize, PartialEq, Eq, Debug)]
+#[serde(rename_all = "camelCase")]
+pub enum RuntimeEventKind {
+    Changed,
+    Output,
+    RecordError,
+    Plan,
+    PlansChanged,
+    Schedule,
+    Model,
+    Restored,
 }

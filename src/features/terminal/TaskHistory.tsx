@@ -2,6 +2,7 @@ import { useI18n } from '../../i18n'
 import { useEffect, useState } from 'react'
 import type { TaskLog } from '../../domain/data'
 import { dataService } from '../../services/dataService'
+import { watchRuntime } from '../../services/runtimeService'
 import { desktop } from '../../services/platform'
 import { errorMessage } from '../../stores/dataStore'
 import { useWorkspace } from '../../stores/workspaceStore'
@@ -18,23 +19,22 @@ export function TaskHistory() {
   useEffect(() => {
     setLogs([])
     setError('')
+    setLoading(false)
     if (!taskId || !desktop) return
-    let active = true
     setLoading(true)
-    dataService
-      .taskLogs(taskId)
-      .then((data) => {
-        if (active) setLogs(data)
-      })
-      .catch((e) => {
-        if (active) setError(errorMessage(e))
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-    return () => {
-      active = false
-    }
+    return watchRuntime({
+      kinds: ['changed', 'recordError', 'restored'],
+      read: () => dataService.taskLogs(taskId),
+      onData: (data) => {
+        setLogs(data)
+        setError('')
+        setLoading(false)
+      },
+      onError: (e) => {
+        setError(errorMessage(e))
+        setLoading(false)
+      },
+    })
   }, [taskId])
   return (
     <section className="panel section-space">
@@ -44,7 +44,12 @@ export function TaskHistory() {
       />
       <label className="history-picker">
         {t('选择任务')}
-        <select disabled={!desktop} value={taskId} onChange={(e) => setTaskId(e.target.value)}>
+        <select
+          aria-label={t('选择任务')}
+          disabled={!desktop}
+          value={taskId}
+          onChange={(e) => setTaskId(e.target.value)}
+        >
           <option value="">{t('选择一个任务草稿')}</option>
           {tasks.map((t) => (
             <option key={t.id} value={t.id}>

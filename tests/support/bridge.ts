@@ -2,17 +2,30 @@ import type { Page } from '@playwright/test'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import path from 'node:path'
+import type { RuntimeEvent } from '../../src/domain/runtime'
 /** Only the IPC transport is substituted; every result comes from the production Rust repositories. */
 export class Bridge {
   closing = false
   child: ChildProcessWithoutNullStreams
+  listeners = new Set<(event: RuntimeEvent) => void>()
+  requests: { command: string; args: unknown }[] = []
   pending: { resolve(value: unknown): void; reject(error: Error): void }[] = []
   constructor(root: string) {
     this.child = spawn(path.resolve('src-tauri/target/debug/examples/data_bridge.exe'), [root], {
       windowsHide: true,
     })
     createInterface({ input: this.child.stdout }).on('line', (line) => {
-      const response = JSON.parse(line) as { ok: boolean; value: unknown; error: string }
+      const response = JSON.parse(line) as {
+        ok: boolean
+        value: unknown
+        error: string
+        event?: RuntimeEvent
+      }
+      if (response.event) {
+        const event = response.event
+        this.listeners.forEach((listener) => listener(event))
+        return
+      }
       const next = this.pending.shift()
       if (response.ok) next?.resolve(response.value)
       else next?.reject(new Error(response.error))
@@ -27,6 +40,7 @@ export class Bridge {
     if (this.closing || this.child.stdin.writableEnded)
       return Promise.reject(new Error('Rust test bridge is closed'))
     return new Promise((resolve, reject) => {
+      this.requests.push({ command, args })
       this.pending.push({ resolve, reject })
       this.child.stdin.write(JSON.stringify({ command, args }) + '\n')
     })
@@ -39,18 +53,62 @@ export class Bridge {
     await exit
   }
 }
-export async function bind(page: Page, call: (command: string, args: unknown) => Promise<unknown>) {
-  await page.exposeBinding('nexusTestInvoke', (_, command: string, args: unknown) =>
-    call(command, args),
-  )
+export async function bind(page: Page, source: () => Bridge) {
+  let connected: Bridge | undefined
+  const forward = (event: RuntimeEvent) => {
+    void page
+      .evaluate((payload) => {
+        window.dispatchEvent(new CustomEvent('nexus-test-runtime', { detail: payload }))
+      }, event)
+      .catch(() => {}) // Navigation may destroy the old document.
+  }
+  await page.exposeBinding('nexusTestInvoke', (_, command: string, args: unknown) => {
+    const bridge = source()
+    if (connected !== bridge) {
+      connected?.listeners.delete(forward)
+      connected = bridge
+      bridge.listeners.add(forward)
+    }
+    return bridge.call(command, args)
+  })
+  page.once('close', () => connected?.listeners.delete(forward))
   await page.addInitScript(() => {
     const testWindow = window as typeof window & {
       nexusTestInvoke(command: string, args: unknown): Promise<unknown>
     }
+    const callbacks = new Map<number, (event: unknown) => void>()
+    const listeners = new Map<number, number>()
+    let next = 0
+    window.addEventListener('nexus-test-runtime', (event) => {
+      const payload = (event as CustomEvent).detail
+      listeners.forEach((handler, eventId) =>
+        callbacks.get(handler)?.({ event: 'nexus-runtime', id: eventId, payload }),
+      )
+    })
     Object.assign(window, {
       isTauri: true,
+      __TAURI_EVENT_PLUGIN_INTERNALS__: {
+        unregisterListener: (_event: string, eventId: number) => {
+          const handler = listeners.get(eventId)
+          if (handler !== undefined) callbacks.delete(handler)
+          listeners.delete(eventId)
+        },
+      },
       __TAURI_INTERNALS__: {
-        invoke: (command: string, args: unknown) => testWindow.nexusTestInvoke(command, args),
+        transformCallback: (callback: (event: unknown) => void) => {
+          const id = ++next
+          callbacks.set(id, callback)
+          return id
+        },
+        invoke: (command: string, args: unknown) => {
+          if (command === 'plugin:event|listen') {
+            const eventId = ++next
+            listeners.set(eventId, (args as { handler: number }).handler)
+            return Promise.resolve(eventId)
+          }
+          if (command === 'plugin:event|unlisten') return Promise.resolve()
+          return testWindow.nexusTestInvoke(command, args)
+        },
       },
     })
   })

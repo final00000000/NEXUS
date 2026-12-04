@@ -208,3 +208,32 @@ fn missed_occurrence_skip_stale_plan_and_claim_recovery() {
     );
     assert!(db.plan_delete(&id, 2).is_err()); // an existing schedule protects its referenced plan
 }
+
+#[test]
+fn scheduler_emits_for_skipped_occurrence_but_not_idle_ticks() {
+    let root = tempfile::tempdir().unwrap();
+    let mut database = Database::open(root.path()).unwrap();
+    let id = plan(&mut database);
+    save_schedule(&mut database, &id, "skip");
+    let db = Arc::new(Mutex::new(Some(database)));
+    let process = ProcessHub::default();
+    let plans = PlanHub::default();
+    let gate = RuntimeGate::default();
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let collected = events.clone();
+    let readable = db.clone();
+    let emit: EventSink = Arc::new(move |event| {
+        let snapshot = overview(&readable);
+        collected.lock().unwrap().push((event.kind, snapshot));
+    });
+    let at = chrono::Utc::now();
+    Scheduler::tick(&db, &process, &plans, &gate, &emit, at).unwrap();
+    assert!(events.lock().unwrap().is_empty());
+    let due = at + chrono::Duration::seconds(181);
+    Scheduler::tick(&db, &process, &plans, &gate, &emit, due).unwrap();
+    Scheduler::tick(&db, &process, &plans, &gate, &emit, due).unwrap();
+    let events = events.lock().unwrap();
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].0, RuntimeEventKind::Schedule);
+    assert_eq!(events[0].1["runs"][0]["status"], "skipped");
+}

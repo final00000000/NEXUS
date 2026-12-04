@@ -1,10 +1,21 @@
 //! Local stdin/stdout integration bridge; never built or registered in production.
 use nexus_lib::database::{models::*, repositories::TokenUsageRepository, Database};
+use nexus_lib::execution::{
+    types::{RuntimeEvent, RuntimeEventKind},
+    EventSink,
+};
 use serde_json::{json, Value};
 use std::{
     io::{self, BufRead, Write},
     path::PathBuf,
 };
+
+fn output(value: Value) {
+    // A complete line is atomic with respect to worker-thread event writes.
+    let mut stdout = io::stdout().lock();
+    writeln!(stdout, "{value}").expect("bridge output");
+    stdout.flush().expect("flush bridge output");
+}
 
 fn main() {
     let root = PathBuf::from(std::env::args().nth(1).expect("test directory required"));
@@ -18,12 +29,13 @@ fn main() {
     let plans = nexus_lib::orchestration::PlanHub::default();
     let model_gate = nexus_lib::model_runtime::RuntimeGate::default();
     let scheduler = nexus_lib::automation::Scheduler::default();
+    let emit: EventSink = std::sync::Arc::new(|event| output(json!({"event":event})));
     scheduler.start(
         shared.clone(),
         hub.clone(),
         plans.clone(),
         model_gate.clone(),
-        std::sync::Arc::new(|_| {}),
+        emit.clone(),
     );
     for line in io::stdin().lock().lines() {
         let Ok(line) = line else { break };
@@ -44,7 +56,7 @@ fn main() {
                     model_gate.clone(),
                     serde_json::from_value(args["request"].clone())
                         .map_err(|_| "invalid plan request")?,
-                    std::sync::Arc::new(|_| {}),
+                    emit.clone(),
                 );
             }
             if name == "execution_request" {
@@ -58,7 +70,7 @@ fn main() {
                     shared.clone(),
                     serde_json::from_value(args["request"].clone())
                         .map_err(|_| "invalid execution request")?,
-                    std::sync::Arc::new(|_| {}),
+                    emit.clone(),
                 );
             }
             let _control = hub.guard()?;
@@ -115,10 +127,23 @@ fn main() {
                     serde_json::from_value(args["request"].clone())
                         .map_err(|_| "invalid memory request")?,
                 ),
-                "schedule_request" => database.schedule_request(
-                    serde_json::from_value(args["request"].clone())
-                        .map_err(|_| "invalid schedule request")?,
-                ),
+                "schedule_request" => {
+                    let request = serde_json::from_value(args["request"].clone())
+                        .map_err(|_| "invalid schedule request")?;
+                    let changed = !matches!(
+                        &request,
+                        nexus_lib::automation::types::ScheduleRequest::Overview
+                    );
+                    let value = database.schedule_request(request)?;
+                    drop(db);
+                    if changed {
+                        emit(RuntimeEvent {
+                            id: String::new(),
+                            kind: RuntimeEventKind::Schedule,
+                        });
+                    }
+                    Ok(value)
+                }
                 "model_request" => database.model_request(
                     serde_json::from_value(args["request"].clone())
                         .map_err(|_| "invalid model request")?,
@@ -143,6 +168,11 @@ fn main() {
                     ));
                     let duration = start.elapsed().as_millis() as i64;
                     database.finish_model_call(&prepared.id, &result, duration)?;
+                    drop(db);
+                    emit(RuntimeEvent {
+                        id: prepared.id.clone(),
+                        kind: RuntimeEventKind::Model,
+                    });
                     let value = result?;
                     Ok(
                         json!({"callId":prepared.id,"text":value.text,"inputTokens":value.input_tokens,"outputTokens":value.output_tokens,"durationMs":duration}),
@@ -162,17 +192,25 @@ fn main() {
                     {
                         return Err("EXEC_ACTIVE".into());
                     }
-                    database.request(request)
+                    let restoring = matches!(&request, DataRequest::RestoreBackup { .. });
+                    let value = database.request(request)?;
+                    drop(db);
+                    if restoring {
+                        emit(RuntimeEvent {
+                            id: String::new(),
+                            kind: RuntimeEventKind::Restored,
+                        });
+                    }
+                    Ok(value)
                 }
                 _ => Err("unsupported test command".into()),
             }
         })();
-        let output = match result {
+        let response = match result {
             Ok(value) => json!({"ok":true,"value":value}),
             Err(error) => json!({"ok":false,"error":error}),
         };
-        println!("{output}");
-        io::stdout().flush().expect("flush bridge output");
+        output(response);
     }
     hub.shutdown();
     scheduler.stop();

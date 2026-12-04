@@ -3,7 +3,10 @@ mod tests;
 pub mod types;
 use crate::{
     database::Result,
-    execution::{types::StartInput, with_db, EventSink, ProcessHub, SharedDatabase},
+    execution::{
+        types::{RuntimeEvent, RuntimeEventKind, StartInput},
+        with_db, EventSink, ProcessHub, SharedDatabase,
+    },
     model_runtime::{transport, CallInput, RuntimeGate},
 };
 use serde_json::{json, Value};
@@ -57,11 +60,20 @@ impl PlanHub {
             PlanRequest::Steps { id } => Ok(json!(with_db(&db, |d| d.plan_steps(&id))?)),
             PlanRequest::Save(input) => {
                 let _control = processes.guard()?;
-                Ok(json!(with_db(&db, |d| d.plan_save(input))?))
+                let id = with_db(&db, |d| d.plan_save(input))?;
+                emit(RuntimeEvent {
+                    id: id.clone(),
+                    kind: RuntimeEventKind::PlansChanged,
+                });
+                Ok(json!(id))
             }
             PlanRequest::Delete { id, version } => {
                 let _control = processes.guard()?;
                 with_db(&db, |d| d.plan_delete(&id, version))?;
+                emit(RuntimeEvent {
+                    id,
+                    kind: RuntimeEventKind::PlansChanged,
+                });
                 Ok(Value::Null)
             }
             PlanRequest::Cancel => {
@@ -99,6 +111,10 @@ impl PlanHub {
         *self.cancel.lock().map_err(|_| "PLAN_LOCK")? = Some(sender);
         let id = uuid::Uuid::new_v4().to_string();
         with_db(&db, |d| d.plan_start(&id, &plan))?;
+        emit(RuntimeEvent {
+            id: id.clone(),
+            kind: RuntimeEventKind::Plan,
+        });
         let run_id = id.clone();
         std::thread::spawn(move || {
             let _lease = lease;
@@ -128,9 +144,9 @@ impl PlanHub {
                     d.plan_finish(&run_id, "failed", &error)
                 });
             }
-            emit(crate::execution::types::RuntimeEvent {
+            emit(RuntimeEvent {
                 id: run_id,
-                kind: "plan".into(),
+                kind: RuntimeEventKind::Plan,
             });
         });
         Ok(id)
@@ -156,6 +172,10 @@ async fn execute_plan(
                 d.plan_step(id, &node.id, "cancelled", "", None, None)
             })?;
             results.insert(node.id.clone(), ("cancelled".into(), String::new()));
+            emit(RuntimeEvent {
+                id: id.into(),
+                kind: RuntimeEventKind::Plan,
+            });
             continue;
         }
         if node.depends_on.iter().any(|dep| {
@@ -174,6 +194,10 @@ async fn execute_plan(
                 )
             })?;
             results.insert(node.id.clone(), ("skipped".into(), String::new()));
+            emit(RuntimeEvent {
+                id: id.into(),
+                kind: RuntimeEventKind::Plan,
+            });
             continue;
         }
         let context = node
@@ -184,6 +208,10 @@ async fn execute_plan(
             .join("\n\n");
         let context = context.chars().take(6000).collect::<String>();
         with_db(db, |d| d.plan_step(id, &node.id, "running", "", None, None))?;
+        emit(RuntimeEvent {
+            id: id.into(),
+            kind: RuntimeEventKind::Plan,
+        });
         let response = execute_step(
             db,
             processes,
@@ -213,6 +241,10 @@ async fn execute_plan(
             d.plan_step(id, &node.id, status, &output, error.as_deref(), None)
         })?;
         results.insert(node.id.clone(), (status.into(), output));
+        emit(RuntimeEvent {
+            id: id.into(),
+            kind: RuntimeEventKind::Plan,
+        });
     }
     let state = if *cancel.borrow() {
         "cancelled"
@@ -304,6 +336,7 @@ async fn execute_step(
             node.model_id.as_deref().ok_or("PLAN_ASSIGNMENT")?,
             &prompt,
             cancel,
+            emit,
         )
         .await
         .map(|s| (s, true)),
@@ -325,6 +358,7 @@ async fn execute_step(
                     agent.model_id.as_deref().ok_or("PLAN_ASSIGNMENT")?,
                     &prompt,
                     cancel,
+                    emit,
                 )
                 .await
                 .map(|s| (s, true));
@@ -382,6 +416,7 @@ async fn generate(
     model: &str,
     prompt: &str,
     cancel: tokio::sync::watch::Receiver<bool>,
+    emit: &EventSink,
 ) -> Result<String> {
     let _lease = gate.acquire()?;
     let input = CallInput {
@@ -402,5 +437,9 @@ async fn generate(
     with_db(db, |d| {
         d.finish_model_call(&prepared.id, &result, started.elapsed().as_millis() as i64)
     })?;
+    emit(RuntimeEvent {
+        id: prepared.id,
+        kind: RuntimeEventKind::Model,
+    });
     result.map(|value| value.text)
 }

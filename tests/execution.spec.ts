@@ -7,7 +7,7 @@ test('真实命令执行、取消、输出和重启历史', async ({ page }, inf
   await mkdir(root, { recursive: true })
   await writeFile(path.join(root, '.nexus-test-harness'), '')
   let bridge = new Bridge(root)
-  await bind(page, (command, args) => bridge.call(command, args))
+  await bind(page, () => bridge)
   try {
     await page.goto('/')
     await page.getByRole('button', { name: '终端', exact: true }).click()
@@ -29,7 +29,7 @@ test('真实命令执行、取消、输出和重启历史', async ({ page }, inf
       })
       .toContain('E2E_PROCESS_OK')
     await page.getByRole('button', { name: '关闭标签', exact: true }).click()
-    await expect(page.locator('.terminal-window')).toContainText('尚无执行记录')
+    await expect(page.locator('.terminal-window')).toContainText('终端标签已关闭')
     await page.locator('.runtime-table .text-link').first().click()
     await expect(page.locator('.live-terminal')).toBeVisible()
     await page.getByRole('button', { name: '新建终端任务', exact: true }).click()

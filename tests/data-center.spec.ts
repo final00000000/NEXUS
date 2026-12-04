@@ -16,7 +16,7 @@ test('real SQLite: UI CRUD, process restart, statistics, backups and restore', a
   let bridge = new Bridge(root)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await bind(page, (command, args) => bridge.call(command, args))
+  await bind(page, () => bridge)
   try {
     await page.goto('/')
     await expect(page.getByRole('heading', { name: '总控中心', exact: true })).toBeVisible()
@@ -126,7 +126,7 @@ test('real SQLite: UI errors, reference protection, demo isolation and startup r
   await mkdir(root, { recursive: true })
   await writeFile(path.join(root, '.nexus-test-harness'), '')
   let bridge = new Bridge(root)
-  await bind(page, (command, args) => bridge.call(command, args))
+  await bind(page, () => bridge)
   try {
     await page.goto('/')
     await expect(page.getByRole('heading', { name: '总控中心', exact: true })).toBeVisible()

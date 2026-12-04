@@ -52,13 +52,20 @@ fn executes_dependencies_conditions_and_persists_summary() {
     let plan = database.plan(&id, 1).unwrap();
     let db = Arc::new(Mutex::new(Some(database)));
     let hub = PlanHub::default();
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let observed = events.clone();
+    let observed_db = db.clone();
     let run = hub
         .start(
             db.clone(),
             ProcessHub::default(),
             RuntimeGate::default(),
             plan,
-            Arc::new(|_| {}),
+            Arc::new(move |event| {
+                // Notification consumers can immediately read committed state.
+                let data = with_db(&observed_db, |d| d.plan_overview()).unwrap();
+                observed.lock().unwrap().push((event, data));
+            }),
         )
         .unwrap();
     let start = Instant::now();
@@ -67,6 +74,13 @@ fn executes_dependencies_conditions_and_persists_summary() {
         std::thread::sleep(Duration::from_millis(20));
     }
     let steps = with_db(&db, |d| d.plan_steps(&run)).unwrap();
+    let events = events.lock().unwrap();
+    assert!(events
+        .iter()
+        .all(|(e, _)| e.kind == RuntimeEventKind::Plan && e.id == run));
+    assert!(events.len() >= 8);
+    assert_eq!(events.first().unwrap().1["runs"][0]["status"], "running");
+    assert_eq!(events.last().unwrap().1["runs"][0]["status"], "success");
     assert_eq!(steps[1].status, "success");
     assert!(steps[1].output.contains("output-a"));
     assert_eq!(steps[3].status, "skipped");

@@ -1,5 +1,29 @@
 # NEXUS 验证记录
 
+## 2026-12-04：运行反馈与空闲查询增强
+
+本轮实施与自审见 IMPROVEMENTS_20261204.md、REVIEW.md。
+
+| 检查                         | 已执行结果                                                                      |
+| ---------------------------- | ------------------------------------------------------------------------------- |
+| TypeScript / 前端测试 / Vite | `npm run check` 通过，30/30 前端测试                                            |
+| Rust                         | `cargo test --locked` 42/42；fmt、严格 Clippy（all-targets + test-harness）通过 |
+| 完整 E2E                     | 最终 15/15，Edge 1366×768、2 workers、2.3 分钟                                  |
+| 新增事件回归                 | 真实进程事件、无换行尾部输出、任务日志、分析页更新、空闲与结束后查询次数通过    |
+| 订阅生命周期                 | 事件合并、读取竞争、重连、迟到订阅/响应、前台恢复和游标补页通过                 |
+| 依赖/格式                    | npm audit 0 vulnerabilities；Prettier、git diff --check 通过                    |
+
+首次完整回归为 14 通过/1 失败：新增任务日志用例的精确标签定位超时。补齐可访问名称后，局部用例和最终 15 项全部通过。保留真实失败记录，不将首次运行记为全通过。
+
+生产事件订阅使用已安装 Tauri 2 的 `listen` / `unlisten` 契约；浏览器桥转发正式 Rust 事件，但不等同原生 WebView 的逐控件验收。未调用用户付费模型，未执行安装/卸载和代码签名。Node module.register 与测试颜色环境提示仍为工具链提示。
+
+`npm run tauri:build` 成功，最新产物（本节覆盖下方历史产物信息）：
+
+- `src-tauri/target/release/nexus-desktop.exe`：14,767,104 字节，SHA-256 `2FD8B4CB0B0F4F56E7A89DE85B489EEBD37D6E6C70BC02949E244209DB52D7AC`。
+- `src-tauri/target/release/bundle/nsis/NEXUS_0.1.0_x64-setup.exe`：3,947,376 字节，SHA-256 `96DB79483133C263C4EC1D2B38860179997A841A83BCB4A603E399BF18D2F73B`。
+- release EXE 实际启动，进程 Responding=True，窗口标题为 `NEXUS · AI 控制中心`，检查后正常关闭本轮验证实例。
+- 用户库保持 v6、`integrity_check=ok`、原有 1 条任务；启动前后任务行（sqlite3 JSON 输出）的 SHA-256 均为 `6BD406F2FD2C829BE41EF603F4D723A9F23802238D7F6D067092A5495EBCC301`。没有向用户库写入测试记录。
+
 ## 2026-12-04：Phase 4–6 最终验收
 
 | 检查                  | 已执行结果                                                                                                |

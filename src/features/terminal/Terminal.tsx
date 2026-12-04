@@ -69,9 +69,9 @@ export default function Terminal() {
           'PowerShell 按本机权限执行；Codex/Gemini 默认只读。关闭应用将停止进程，重启后保留历史。',
         )}
       </p>
-      {state.error && (
+      {(state.error || state.refreshError) && (
         <p role="alert" className="form-error">
-          {t(state.error)}
+          {t(state.error || state.refreshError || '')}
         </p>
       )}
       <section className="terminal-window">
@@ -127,8 +127,12 @@ export default function Terminal() {
         ) : (
           <EmptyState
             icon={TerminalSquare}
-            title={t('尚无执行记录')}
-            description={t('选择本机工作目录，打开 PowerShell 或提交 CLI 任务。')}
+            title={runs.length ? t('终端标签已关闭') : t('尚无执行记录')}
+            description={
+              runs.length
+                ? t('从下方执行历史重新打开输出，或新建终端任务。')
+                : t('选择本机工作目录，打开 PowerShell 或提交 CLI 任务。')
+            }
           />
         )}
       </section>

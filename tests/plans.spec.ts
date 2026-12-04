@@ -7,7 +7,7 @@ test('协作计划编辑、依赖执行、真实结果与重启持久化', async
   await mkdir(root, { recursive: true })
   await writeFile(path.join(root, '.nexus-test-harness'), '')
   let bridge = new Bridge(root)
-  await bind(page, (command, args) => bridge.call(command, args))
+  await bind(page, () => bridge)
   try {
     await page.goto('/')
     await page.getByRole('button', { name: '智能体中心', exact: true }).click()

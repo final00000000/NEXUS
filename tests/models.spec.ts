@@ -36,7 +36,7 @@ test('模型真实协议调用、能力设置、统计与重启持久化', async
   await mkdir(root, { recursive: true })
   await writeFile(path.join(root, '.nexus-test-harness'), '')
   let bridge = new Bridge(root)
-  await bind(page, (command, args) => bridge.call(command, args))
+  await bind(page, () => bridge)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   const click = async (name: string) => page.getByRole('button', { name, exact: true }).click()
