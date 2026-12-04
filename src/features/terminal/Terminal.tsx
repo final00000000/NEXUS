@@ -1,13 +1,18 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Plus, Square, TerminalSquare, RotateCcw } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { useExecution } from '../../stores/executionStore'
 import { useWorkspace } from '../../stores/workspaceStore'
-import { useData } from '../../stores/dataStore'
+import { useData, errorMessage } from '../../stores/dataStore'
 import { Badge, Button, EmptyState, Modal, PageHeader } from '../../components/ui'
-import type { RunKind, StartRun } from '../../domain/execution'
+import type { RunKind, RunRecord, StartRun } from '../../domain/execution'
+import { executionService } from '../../services/executionService'
+import { watchRuntime } from '../../services/runtimeService'
+import { useHistory } from '../../hooks/useHistory'
+import { HistoryPager } from '../../components/HistoryPager'
 import { TerminalView } from './TerminalView'
 import { TaskHistory } from './TaskHistory'
+const historyEvents = ['changed', 'recordError', 'restored'] as const
 export default function Terminal() {
   const t = useI18n()
   const state = useExecution()
@@ -22,11 +27,39 @@ export default function Terminal() {
   const [agentId, setAgentId] = useState('')
   const [last, setLast] = useState<StartRun | null>(null)
   const [closed, setClosed] = useState<string[]>([])
-  const runs = state.overview?.runs ?? []
-  const active =
-    runs.find((r) => r.id === state.selected && !closed.includes(r.id)) ??
-    runs.find((r) => !closed.includes(r.id))
-  function select(id: string) {
+  const [opened, setOpened] = useState<RunRecord | null>(null)
+  const [selectedError, setSelectedError] = useState('')
+  const history = useHistory(executionService.history, historyEvents, !demo)
+  const selectedId = state.selected
+  useEffect(() => {
+    setSelectedError('')
+    if (!selectedId || demo) return
+    return watchRuntime({
+      kinds: historyEvents,
+      id: selectedId,
+      read: () => executionService.record(selectedId),
+      onData: (record) => {
+        setOpened(record)
+        setSelectedError('')
+      },
+      onError: (cause) => {
+        setOpened(null)
+        setSelectedError(errorMessage(cause))
+      },
+    })
+  }, [selectedId, demo])
+  const recent = state.overview?.runs ?? []
+  const runs =
+    opened?.id === selectedId && !recent.some((r) => r.id === opened.id)
+      ? [...recent, opened]
+      : recent
+  const active = selectedError
+    ? undefined
+    : (runs.find((r) => r.id === state.selected && !closed.includes(r.id)) ??
+      runs.find((r) => !closed.includes(r.id)))
+  function select(id: string, record?: RunRecord) {
+    setSelectedError('')
+    if (record) setOpened(record)
     setClosed((ids) => ids.filter((value) => value !== id))
     state.select(id)
   }
@@ -69,9 +102,9 @@ export default function Terminal() {
           'PowerShell 按本机权限执行；Codex/Gemini 默认只读。关闭应用将停止进程，重启后保留历史。',
         )}
       </p>
-      {(state.error || state.refreshError) && (
+      {(state.error || state.refreshError || selectedError) && (
         <p role="alert" className="form-error">
-          {t(state.error || state.refreshError || '')}
+          {t(state.error || state.refreshError || selectedError)}
         </p>
       )}
       <section className="terminal-window">
@@ -138,7 +171,7 @@ export default function Terminal() {
       </section>
       <section className="panel runtime-history">
         <h2>{t('执行历史')}</h2>
-        {runs.length ? (
+        {history.items.length ? (
           <div className="runtime-table">
             <table>
               <thead>
@@ -151,10 +184,10 @@ export default function Terminal() {
                 </tr>
               </thead>
               <tbody>
-                {runs.map((r) => (
+                {history.items.map((r) => (
                   <tr key={r.id}>
                     <td>
-                      <button className="text-link" onClick={() => select(r.id)}>
+                      <button className="text-link" onClick={() => select(r.id, r)}>
                         {r.title}
                       </button>
                     </td>
@@ -168,8 +201,9 @@ export default function Terminal() {
             </table>
           </div>
         ) : (
-          <p>{t('尚无执行记录')}</p>
+          !history.loading && !history.error && <p>{t('尚无执行记录')}</p>
         )}
+        <HistoryPager history={history} />
       </section>
       <TaskHistory />
       <Modal

@@ -70,11 +70,23 @@ pub struct PlanStep {
 )]
 pub enum PlanRequest {
     Overview,
+    History {
+        kind: String,
+        cursor: Option<crate::database::history::HistoryCursor>,
+    },
     Save(PlanInput),
-    Delete { id: String, version: i64 },
-    Start { id: String, version: i64 },
+    Delete {
+        id: String,
+        version: i64,
+    },
+    Start {
+        id: String,
+        version: i64,
+    },
     Cancel,
-    Steps { id: String },
+    Steps {
+        id: String,
+    },
 }
 pub fn validate(input: &PlanInput) -> Result<Vec<usize>> {
     if input.name.trim().is_empty()

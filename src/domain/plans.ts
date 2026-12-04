@@ -1,3 +1,4 @@
+import type { HistoryCursor, HistoryPage } from './history'
 export interface StepSpec {
   id: string
   title: string
@@ -44,6 +45,7 @@ export interface PlanOverview {
   runs: PlanRun[]
 }
 export interface PlanContract {
+  history: [{ kind: PlanInput['kind']; cursor: HistoryCursor | null }, HistoryPage<PlanRun>]
   overview: [undefined, PlanOverview]
   save: [PlanInput, string]
   delete: [{ id: string; version: number }, null]

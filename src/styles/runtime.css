@@ -128,6 +128,18 @@
 .schedule-history {
   margin-top: 18px;
 }
+.history-navigation {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.history-navigation nav {
+  flex-wrap: wrap;
+}
+.history-navigation nav > span {
+  margin-right: auto;
+  color: var(--secondary);
+  font-size: 12px;
+}
 .schedule-panel {
   padding-top: 22px;
   border-top: 1px solid var(--line);

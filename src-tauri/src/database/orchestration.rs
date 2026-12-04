@@ -2,7 +2,40 @@ use super::*;
 use crate::orchestration::types::*;
 use rusqlite::params;
 pub struct PlanRepository;
+const PLAN_RUN_COLUMNS: &str = "id,plan_id,name,status,summary,created_at,finished_at,kind";
+fn plan_run_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<PlanRun> {
+    Ok(PlanRun {
+        id: r.get(0)?,
+        plan_id: r.get(1)?,
+        name: r.get(2)?,
+        status: r.get(3)?,
+        summary: r.get(4)?,
+        created_at: r.get(5)?,
+        finished_at: r.get(6)?,
+        kind: r.get(7)?,
+    })
+}
 impl PlanRepository {
+    fn history(
+        conn: &Connection,
+        kind: &str,
+        cursor: Option<&history::HistoryCursor>,
+    ) -> Result<history::HistoryPage<PlanRun>> {
+        if !["collaboration", "workflow"].contains(&kind) {
+            return Err("PLAN_INPUT".into());
+        }
+        let key = |r: &PlanRun| history::HistoryCursor {
+            created_at: r.created_at.clone(),
+            id: r.id.clone(),
+        };
+        match cursor {
+            Some(c) => {
+                c.validate()?;
+                history::page(conn, &format!("SELECT {PLAN_RUN_COLUMNS} FROM plan_runs WHERE kind=?1 AND (created_at,id)<(?2,?3) ORDER BY created_at DESC,id DESC LIMIT 51"), params![kind,c.created_at,c.id], plan_run_row, key)
+            }
+            None => history::page(conn, &format!("SELECT {PLAN_RUN_COLUMNS} FROM plan_runs WHERE kind=?1 ORDER BY created_at DESC,id DESC LIMIT 51"), [kind], plan_run_row, key),
+        }
+    }
     pub fn interrupted(conn: &Connection) -> Result<()> {
         conn.execute(
             "UPDATE plan_runs SET status='interrupted',finished_at=?1 WHERE status='running'",
@@ -29,6 +62,14 @@ impl PlanRepository {
     }
 }
 impl Database {
+    pub fn plan_history(
+        &self,
+        kind: &str,
+        cursor: Option<&history::HistoryCursor>,
+    ) -> Result<history::HistoryPage<PlanRun>> {
+        self.ensure_usable()?;
+        PlanRepository::history(&self.conn, kind, cursor)
+    }
     pub fn execution_agent(&self, id: &str) -> Result<Agent> {
         self.ensure_usable()?;
         AgentRepository::list(&self.conn)?
@@ -38,7 +79,7 @@ impl Database {
     }
     pub fn plan_overview(&self) -> Result<Value> {
         self.ensure_usable()?;
-        let runs=self.conn.prepare("SELECT id,plan_id,name,status,summary,created_at,finished_at,kind FROM plan_runs ORDER BY created_at DESC LIMIT 100").map_err(db_error)?.query_map([],|r|Ok(PlanRun{id:r.get(0)?,plan_id:r.get(1)?,name:r.get(2)?,status:r.get(3)?,summary:r.get(4)?,created_at:r.get(5)?,finished_at:r.get(6)?,kind:r.get(7)?})).map_err(db_error)?.collect::<rusqlite::Result<Vec<_>>>().map_err(db_error)?;
+        let runs=self.conn.prepare(&format!("SELECT {PLAN_RUN_COLUMNS} FROM plan_runs WHERE status='running' OR id IN (SELECT id FROM plan_runs ORDER BY created_at DESC,id DESC LIMIT 100) ORDER BY created_at DESC,id DESC")).map_err(db_error)?.query_map([],plan_run_row).map_err(db_error)?.collect::<rusqlite::Result<Vec<_>>>().map_err(db_error)?;
         Ok(json!({"plans":PlanRepository::plans(&self.conn)?,"runs":runs}))
     }
     pub fn plan(&self, id: &str, version: i64) -> Result<Plan> {
@@ -136,9 +177,7 @@ impl Database {
         Ok(())
     }
     pub fn execution_run(&self, id: &str) -> Result<crate::execution::types::RunRecord> {
-        self.execution_runs()?
-            .into_iter()
-            .find(|r| r.id == id)
-            .ok_or("EXEC_MISSING".into())
+        self.ensure_usable()?;
+        execution::ExecutionRepository::get(&self.conn, id)
     }
 }

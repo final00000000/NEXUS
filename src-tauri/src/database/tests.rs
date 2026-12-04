@@ -695,6 +695,81 @@ fn automatic_backup_setting_survives_reopen_and_is_once_per_utc_day() {
 }
 
 #[test]
+fn backup_cache_skips_scans_detects_changes_and_never_authorizes_restore() {
+    let root = tempfile::tempdir().unwrap();
+    let mut db = Database::open(root.path()).unwrap();
+    db.save_workspace(snapshot(0)).unwrap();
+    let initial = backups::list(root.path()).unwrap().remove(0);
+    let old = root.path().join("backups/auto_20000101T000000Z_old.sqlite");
+    fs::write(&old, b"invalid historical backup").unwrap();
+    backups::VALIDATIONS.with(|n| n.set(0));
+    for revision in 1..4 {
+        db.save_workspace(snapshot(revision)).unwrap();
+        assert!(db.overview(7).unwrap().database.last_backup.is_some());
+    }
+    assert_eq!(backups::VALIDATIONS.with(|n| n.get()), 0);
+    fs::write(
+        root.path().join("backups").join(&initial.id),
+        b"corrupted today",
+    )
+    .unwrap();
+    db.save_workspace(snapshot(4)).unwrap();
+    assert_eq!(backups::VALIDATIONS.with(|n| n.get()), 2); // changed candidate + replacement
+    assert!(db
+        .request(DataRequest::RestoreBackup {
+            id: initial.id.clone(),
+            confirmation: "RESTORE".into()
+        })
+        .is_err());
+    assert_eq!(
+        db.load_workspace().unwrap().snapshot.unwrap()["revision"],
+        4
+    );
+    let items = db.request(DataRequest::ListBackups).unwrap();
+    assert_eq!(
+        items
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|b| b["valid"] == false)
+            .count(),
+        2
+    );
+    let valid = items
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["valid"] == true)
+        .unwrap()["id"]
+        .as_str()
+        .unwrap();
+    fs::remove_file(root.path().join("backups").join(valid)).unwrap();
+    db.save_workspace(snapshot(5)).unwrap();
+    assert!(backups::list(root.path()).unwrap().iter().any(|b| b.valid));
+    assert!(old.exists()); // no automatic cleanup
+    db.warning = Some("legacy warning".into());
+    fs::rename(
+        root.path().join("backups"),
+        root.path().join("saved-backups"),
+    )
+    .unwrap();
+    fs::write(root.path().join("backups"), b"blocked").unwrap();
+    db.save_workspace(snapshot(6)).unwrap();
+    assert!(db.info().unwrap().warning.unwrap().contains("自动备份失败"));
+    fs::remove_file(root.path().join("backups")).unwrap();
+    fs::rename(
+        root.path().join("saved-backups"),
+        root.path().join("backups"),
+    )
+    .unwrap();
+    db.save_workspace(snapshot(7)).unwrap();
+    assert_eq!(
+        db.info().unwrap().warning.as_deref(),
+        Some("legacy warning")
+    );
+}
+
+#[test]
 fn backup_write_failure_and_readonly_migration_do_not_change_data() {
     let root = tempfile::tempdir().unwrap();
     let mut conn = Connection::open(root.path().join("v1.sqlite")).unwrap();

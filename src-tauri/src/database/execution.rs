@@ -3,14 +3,66 @@ use crate::execution::types::{RunLog, RunRecord, StartInput};
 use rusqlite::{params, OptionalExtension};
 
 pub struct ExecutionRepository;
+const RUN_COLUMNS: &str = "id,task_id,agent_id,title,kind,cwd,status,pid,exit_code,error,created_at,finished_at,duration_ms";
+fn run_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<RunRecord> {
+    Ok(RunRecord {
+        id: r.get(0)?,
+        task_id: r.get(1)?,
+        agent_id: r.get(2)?,
+        title: r.get(3)?,
+        kind: r.get(4)?,
+        cwd: r.get(5)?,
+        status: r.get(6)?,
+        pid: r.get(7)?,
+        exit_code: r.get(8)?,
+        error: r.get(9)?,
+        created_at: r.get(10)?,
+        finished_at: r.get(11)?,
+        duration_ms: r.get(12)?,
+    })
+}
 impl ExecutionRepository {
+    pub fn get(conn: &Connection, id: &str) -> Result<RunRecord> {
+        conn.query_row(
+            &format!("SELECT {RUN_COLUMNS} FROM task_runs WHERE id=?1"),
+            [id],
+            run_row,
+        )
+        .optional()
+        .map_err(db_error)?
+        .ok_or("EXEC_MISSING".into())
+    }
+    pub fn history(
+        conn: &Connection,
+        cursor: Option<&history::HistoryCursor>,
+    ) -> Result<history::HistoryPage<RunRecord>> {
+        let key = |r: &RunRecord| history::HistoryCursor {
+            created_at: r.created_at.clone(),
+            id: r.id.clone(),
+        };
+        match cursor {
+            Some(c) => {
+                c.validate()?;
+                history::page(conn, &format!("SELECT {RUN_COLUMNS} FROM task_runs WHERE (created_at,id)<(?1,?2) ORDER BY created_at DESC,id DESC LIMIT 51"), params![c.created_at,c.id], run_row, key)
+            }
+            None => history::page(
+                conn,
+                &format!(
+                    "SELECT {RUN_COLUMNS} FROM task_runs ORDER BY created_at DESC,id DESC LIMIT 51"
+                ),
+                [],
+                run_row,
+                key,
+            ),
+        }
+    }
     pub fn interrupted(conn: &Connection) -> Result<()> {
         conn.execute("UPDATE task_runs SET status='interrupted',error='EXEC_INTERRUPTED',finished_at=?1 WHERE status='running'",[now()]).map_err(db_error)?;
         Ok(())
     }
     pub fn list(conn: &Connection) -> Result<Vec<RunRecord>> {
-        conn.prepare("SELECT id,task_id,agent_id,title,kind,cwd,status,pid,exit_code,error,created_at,finished_at,duration_ms FROM task_runs ORDER BY created_at DESC,id DESC LIMIT 200").map_err(db_error)?
-            .query_map([],|r| Ok(RunRecord{id:r.get(0)?,task_id:r.get(1)?,agent_id:r.get(2)?,title:r.get(3)?,kind:r.get(4)?,cwd:r.get(5)?,status:r.get(6)?,pid:r.get(7)?,exit_code:r.get(8)?,error:r.get(9)?,created_at:r.get(10)?,finished_at:r.get(11)?,duration_ms:r.get(12)?})).map_err(db_error)?.collect::<rusqlite::Result<_>>().map_err(db_error)
+        conn.prepare(&format!("SELECT {RUN_COLUMNS} FROM task_runs WHERE status='running' OR id IN (SELECT id FROM task_runs ORDER BY created_at DESC,id DESC LIMIT 200) ORDER BY created_at DESC,id DESC")).map_err(db_error)?
+            .query_map([], run_row).map_err(db_error)?.collect::<rusqlite::Result<_>>().map_err(db_error)
     }
     pub fn logs(conn: &Connection, id: &str, after: i64) -> Result<Vec<RunLog>> {
         conn.prepare("SELECT seq,run_id,content,created_at FROM run_logs WHERE run_id=?1 AND seq>?2 ORDER BY seq LIMIT 256").map_err(db_error)?
@@ -18,6 +70,13 @@ impl ExecutionRepository {
     }
 }
 impl Database {
+    pub fn execution_history(
+        &self,
+        cursor: Option<&history::HistoryCursor>,
+    ) -> Result<history::HistoryPage<RunRecord>> {
+        self.ensure_usable()?;
+        ExecutionRepository::history(&self.conn, cursor)
+    }
     pub fn execution_overview(&self) -> Result<Value> {
         self.ensure_usable()?;
         let agents=self.conn.prepare("SELECT agent_id FROM task_runs WHERE status='running' AND agent_id IS NOT NULL UNION SELECT json_extract(n.value,'$.agentId') FROM plan_runs r JOIN json_each(r.nodes_json) n JOIN plan_steps s ON s.run_id=r.id AND s.node_id=json_extract(n.value,'$.id') WHERE r.status='running' AND s.status='running' AND json_extract(n.value,'$.agentId') IS NOT NULL").map_err(db_error)?.query_map([],|r|r.get::<_,String>(0)).map_err(db_error)?.collect::<rusqlite::Result<Vec<_>>>().map_err(db_error)?;

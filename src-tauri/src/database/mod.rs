@@ -1,6 +1,7 @@
 mod automation;
 mod backups;
 mod execution;
+pub mod history;
 mod knowledge;
 mod migrations;
 mod model_runtime;
@@ -70,6 +71,8 @@ pub struct Database {
     root: PathBuf,
     _lock: File,
     warning: Option<String>,
+    backup_warning: Option<String>,
+    backup_cache: backups::BackupCache,
     unusable: bool,
 }
 fn directory_lock(root: &Path) -> Result<File> {
@@ -141,6 +144,8 @@ impl Database {
             root: root.to_owned(),
             _lock: lock,
             warning,
+            backup_warning: None,
+            backup_cache: backups::BackupCache::default(),
             unusable: false,
         };
         database.auto_backup();
@@ -150,7 +155,7 @@ impl Database {
         self.ensure_usable()?;
         Ok(crate::storage::LoadResult {
             snapshot: workspace::load(&self.conn)?,
-            warning: self.warning.clone(),
+            warning: self.current_warning(),
         })
     }
     pub fn save_workspace(&mut self, snapshot: Value) -> Result<()> {
@@ -168,22 +173,22 @@ impl Database {
                 return Ok(());
             }
             let today = chrono::Utc::now().format("%Y%m%d").to_string();
-            if backups::list(&self.root)?
-                .iter()
-                .any(|b| b.valid && b.kind == "auto" && b.id.contains(&today))
-            {
-                return Ok(());
-            }
-            backups::create(&self.conn, &self.root, "auto")?;
-            Ok(())
+            self.backup_cache
+                .ensure_daily(&self.conn, &self.root, &today)
         })();
-        if let Err(error) = attempt {
-            self.warning = Some(format!("自动备份失败：{error}"));
-        }
+        self.backup_warning = attempt.err().map(|error| format!("自动备份失败：{error}"));
+    }
+    fn current_warning(&self) -> Option<String> {
+        let warnings: Vec<_> = self
+            .warning
+            .iter()
+            .chain(self.backup_warning.iter())
+            .cloned()
+            .collect();
+        (!warnings.is_empty()).then(|| warnings.join("\n"))
     }
     pub fn info(&self) -> Result<DatabaseInfo> {
         self.ensure_usable()?;
-        let backups = backups::list(&self.root)?;
         Ok(DatabaseInfo {
             schema_version: migrations::verify(&self.conn)?,
             sqlite_version: rusqlite::version().into(),
@@ -194,11 +199,8 @@ impl Database {
                 .into_owned(),
             integrity: "ok".into(),
             auto_backup: SettingsRepository::get(&self.conn, "autoBackup")? != Some(json!(false)),
-            last_backup: backups
-                .iter()
-                .find(|b| b.valid)
-                .map(|b| b.created_at.clone()),
-            warning: self.warning.clone(),
+            last_backup: self.backup_cache.last_validated.clone(),
+            warning: self.current_warning(),
         })
     }
     pub fn overview(&self, days: u32) -> Result<DataOverview> {
@@ -215,11 +217,18 @@ impl Database {
         match request {
             DataRequest::Overview { days } => serde_json::to_value(self.overview(days)?)
                 .map_err(|_| "SERIALIZE: 数据映射失败。".into()),
-            DataRequest::ListBackups => Ok(json!(backups::list(&self.root)?)),
+            DataRequest::ListBackups => {
+                let items = backups::list(&self.root)?;
+                self.backup_cache.refresh(&items);
+                Ok(json!(items))
+            }
             DataRequest::CreateBackup => {
-                Ok(json!(backups::create(&self.conn, &self.root, "manual")?))
+                let item = backups::create(&self.conn, &self.root, "manual")?;
+                self.backup_cache.observe(&item);
+                Ok(json!(item))
             }
             DataRequest::RestoreBackup { id, confirmation } => {
+                self.backup_cache = backups::BackupCache::default();
                 if let Err(error) = backups::restore(&mut self.conn, &self.root, &id, &confirmation)
                 {
                     if error.starts_with("RESTORE_ROLLBACK") {
@@ -228,6 +237,7 @@ impl Database {
                     return Err(error);
                 }
                 self.warning = None;
+                self.backup_warning = None;
                 model_runtime::ModelRuntimeRepository::interrupted(&self.conn)?;
                 execution::ExecutionRepository::interrupted(&self.conn)?;
                 orchestration::PlanRepository::interrupted(&self.conn)?;

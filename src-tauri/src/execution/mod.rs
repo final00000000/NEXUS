@@ -60,6 +60,10 @@ impl ProcessHub {
         emit: EventSink,
     ) -> Result<Value> {
         match request {
+            ExecutionRequest::Record { id } => Ok(json!(with_db(&db, |d| d.execution_run(&id))?)),
+            ExecutionRequest::History { cursor } => Ok(json!(
+                with_db(&db, |d| d.execution_history(cursor.as_ref()))?
+            )),
             ExecutionRequest::Overview => {
                 let mut value = with_db(&db, |d| d.execution_overview())?;
                 // PATH filesystem checks must not hold the database lock.

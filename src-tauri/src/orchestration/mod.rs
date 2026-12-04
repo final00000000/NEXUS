@@ -56,6 +56,9 @@ impl PlanHub {
         emit: EventSink,
     ) -> Result<Value> {
         match request {
+            PlanRequest::History { kind, cursor } => Ok(json!(
+                with_db(&db, |d| d.plan_history(&kind, cursor.as_ref()))?
+            )),
             PlanRequest::Overview => with_db(&db, |d| d.plan_overview()),
             PlanRequest::Steps { id } => Ok(json!(with_db(&db, |d| d.plan_steps(&id))?)),
             PlanRequest::Save(input) => {

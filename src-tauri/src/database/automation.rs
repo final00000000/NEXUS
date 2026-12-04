@@ -2,7 +2,38 @@ use super::*;
 use crate::{automation::types::*, orchestration::types::Plan};
 use rusqlite::params;
 pub struct ScheduleRepository;
+const SCHEDULE_RUN_COLUMNS: &str =
+    "id,schedule_id,name,scheduled_at,status,plan_run_id,error,created_at,finished_at";
+fn schedule_run_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<ScheduleRun> {
+    Ok(ScheduleRun {
+        id: r.get(0)?,
+        schedule_id: r.get(1)?,
+        name: r.get(2)?,
+        scheduled_at: r.get(3)?,
+        status: r.get(4)?,
+        plan_run_id: r.get(5)?,
+        error: r.get(6)?,
+        created_at: r.get(7)?,
+        finished_at: r.get(8)?,
+    })
+}
 impl ScheduleRepository {
+    fn history(
+        conn: &Connection,
+        cursor: Option<&history::HistoryCursor>,
+    ) -> Result<history::HistoryPage<ScheduleRun>> {
+        let key = |r: &ScheduleRun| history::HistoryCursor {
+            created_at: r.created_at.clone(),
+            id: r.id.clone(),
+        };
+        match cursor {
+            Some(c) => {
+                c.validate()?;
+                history::page(conn, &format!("SELECT {SCHEDULE_RUN_COLUMNS} FROM schedule_runs WHERE (created_at,id)<(?1,?2) ORDER BY created_at DESC,id DESC LIMIT 51"), params![c.created_at,c.id], schedule_run_row, key)
+            }
+            None => history::page(conn, &format!("SELECT {SCHEDULE_RUN_COLUMNS} FROM schedule_runs ORDER BY created_at DESC,id DESC LIMIT 51"), [], schedule_run_row, key),
+        }
+    }
     pub fn interrupted(conn: &Connection) -> Result<()> {
         Self::synchronize(conn)?;
         conn.execute("UPDATE schedule_runs SET status='interrupted',error='SCHEDULE_INTERRUPTED',finished_at=?1 WHERE status IN ('dispatching','running')",[now()]).map_err(db_error)?;
@@ -28,6 +59,13 @@ impl Database {
     pub fn schedule_request(&mut self, request: ScheduleRequest) -> Result<Value> {
         self.ensure_usable()?;
         match request {
+            ScheduleRequest::History { cursor } => {
+                ScheduleRepository::synchronize(&self.conn)?;
+                Ok(json!(ScheduleRepository::history(
+                    &self.conn,
+                    cursor.as_ref()
+                )?))
+            }
             ScheduleRequest::Overview => {
                 ScheduleRepository::synchronize(&self.conn)?;
                 let runs=self.conn.prepare("SELECT id,schedule_id,name,scheduled_at,status,plan_run_id,error,created_at,finished_at FROM schedule_runs ORDER BY created_at DESC LIMIT 100").map_err(db_error)?.query_map([],|r|Ok(ScheduleRun{id:r.get(0)?,schedule_id:r.get(1)?,name:r.get(2)?,scheduled_at:r.get(3)?,status:r.get(4)?,plan_run_id:r.get(5)?,error:r.get(6)?,created_at:r.get(7)?,finished_at:r.get(8)?})).map_err(db_error)?.collect::<rusqlite::Result<Vec<_>>>().map_err(db_error)?;

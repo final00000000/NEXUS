@@ -1,3 +1,4 @@
+import type { HistoryCursor, HistoryPage } from './history'
 export type RunKind = 'shell' | 'command' | 'codex' | 'gemini'
 export type RunStatus = 'running' | 'success' | 'failed' | 'cancelled' | 'interrupted'
 export interface StartRun {
@@ -37,7 +38,9 @@ export interface ExecutionOverview {
   capabilities: { shell: boolean; codex: boolean; gemini: boolean; maxProcesses: number }
 }
 export interface ExecutionContract {
+  history: [{ cursor: HistoryCursor | null }, HistoryPage<RunRecord>]
   overview: [undefined, ExecutionOverview]
+  record: [{ id: string }, RunRecord]
   statistics: [
     { days: 7 | 30 },
     { completed: number; succeeded: number; averageDurationMs: number | null },

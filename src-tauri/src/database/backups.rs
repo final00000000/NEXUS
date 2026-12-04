@@ -6,8 +6,103 @@ use rusqlite::{
 use std::{
     fs,
     path::{Path, PathBuf},
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
+
+#[derive(PartialEq, Eq)]
+struct Fingerprint {
+    bytes: u64,
+    modified: SystemTime,
+    created: Option<SystemTime>,
+}
+fn fingerprint(root: &Path, id: &str) -> Result<Fingerprint> {
+    let meta = fs::metadata(checked_path(root, id)?).map_err(|_| "BACKUP_IO: 无法读取备份。")?;
+    Ok(Fingerprint {
+        bytes: meta.len(),
+        modified: meta
+            .modified()
+            .map_err(|_| "BACKUP_IO: 无法读取备份时间。")?,
+        created: meta.created().ok(),
+    })
+}
+struct VerifiedAuto {
+    day: String,
+    id: String,
+    fingerprint: Fingerprint,
+}
+/// Session summary only. Restore and explicit list never trust this cache.
+#[derive(Default)]
+pub(super) struct BackupCache {
+    pub last_validated: Option<String>,
+    auto: Option<VerifiedAuto>,
+}
+impl BackupCache {
+    pub fn observe(&mut self, item: &BackupInfo) {
+        if item.valid
+            && self
+                .last_validated
+                .as_ref()
+                .is_none_or(|time| time < &item.created_at)
+        {
+            self.last_validated = Some(item.created_at.clone());
+        }
+    }
+    pub fn refresh(&mut self, items: &[BackupInfo]) {
+        self.last_validated = None;
+        self.auto = None;
+        for item in items {
+            self.observe(item);
+        }
+    }
+    pub fn ensure_daily(&mut self, conn: &Connection, root: &Path, day: &str) -> Result<()> {
+        if self.auto.as_ref().is_some_and(|entry| {
+            entry.day == day
+                && fingerprint(root, &entry.id).is_ok_and(|stamp| stamp == entry.fingerprint)
+        }) {
+            return Ok(());
+        }
+        self.auto = None;
+        let prefix = format!("auto_{day}T");
+        for entry in fs::read_dir(directory(root)?).map_err(|_| "BACKUP_IO: 无法枚举备份。")?
+        {
+            let name = entry
+                .map_err(|_| "BACKUP_IO: 无法读取备份条目。")?
+                .file_name()
+                .to_string_lossy()
+                .into_owned();
+            // Never open older/manual backups on the automatic-write path.
+            if name.starts_with(&prefix) && name.ends_with(".sqlite") {
+                let before = fingerprint(root, &name);
+                if let Ok(item) = info(root, &name) {
+                    if item.valid {
+                        let after = fingerprint(root, &name)?;
+                        if before.is_ok_and(|stamp| stamp == after) {
+                            self.observe(&item);
+                            self.auto = Some(VerifiedAuto {
+                                day: day.into(),
+                                id: name,
+                                fingerprint: after,
+                            });
+                            return Ok(());
+                        }
+                    }
+                }
+            }
+        }
+        let item = create(conn, root, "auto")?;
+        let stamp = fingerprint(root, &item.id)?;
+        self.observe(&item);
+        self.auto = Some(VerifiedAuto {
+            day: day.into(),
+            id: item.id,
+            fingerprint: stamp,
+        });
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+thread_local! { pub(super) static VALIDATIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
 
 pub(super) fn copy(source: &Connection, target: &mut Connection) -> Result<()> {
     copy_with_timeout(source, target, Duration::from_secs(30))
@@ -80,6 +175,8 @@ fn checked_path(root: &Path, id: &str) -> Result<PathBuf> {
     Ok(path)
 }
 pub fn validated(root: &Path, id: &str) -> Result<Connection> {
+    #[cfg(test)]
+    VALIDATIONS.with(|count| count.set(count.get() + 1));
     let path = checked_path(root, id)?;
     let conn = Connection::open_with_flags(
         path,

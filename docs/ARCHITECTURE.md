@@ -101,3 +101,11 @@ MemoryLibrary/SchedulePanel → 独立 Service → typed Repository → memory_r
 正常事件连接每 30 秒回补一次，订阅失败时每 1.5 秒查询并重试订阅；窗口回到前台立即回补。组件卸载释放监听器/定时器，丢弃迟到响应；晚到的订阅也会释放。读取错误与操作错误分离，成功读取只清除对应读取错误。
 
 E2E 桥转发真实 Rust 事件和原有 IPC 结果，stdout 完整行持锁写入，避免工作线程通知与命令响应交错。替换的仍只是传输层，业务数据来自正式 SQLite/执行服务，桥不编入生产。
+
+## 历史查询与备份性能（2026-12-04）
+
+`domain/history → useHistory / HistoryPager → executionService / planService / scheduleService → typed IPC → Rust Repository`。三类历史查询每次读取最多 51 条，返回 50 条与可空下一页游标。游标包含 createdAt/id，以两字段倒序确定相同时间的稳定顺序；无 OFFSET、任意 SQL 或任意表名入口。计划历史在 SQL 中按 collaboration/workflow 筛选。
+
+分页状态保留已访问的游标，事件只刷新当前页；上一页、下一页、返回最新、错误重试使用共用控件。切页销毁旧观察者，迟到响应由 watchRuntime 丢弃。概览继续提供最近记录以及全部 running 记录，翻页不影响停止入口。选中旧终端记录后通过独立 record 动作按主键读取，日志仍按序号补页。
+
+`BackupCache` 仅在 Database 生命周期内保留已校验摘要与当日自动备份指纹（大小、修改时间、可用的创建时间）。普通 overview 不读取备份内容；自动写入检查先验证路径与指纹，变化后只校验当日 auto 候选，没有有效候选才创建一致性备份。备份面板每次刷新重新完整校验，恢复入口始终独立校验。自动备份警告与旧导入警告分离，恢复成功后清除相应状态。此优化不改变 SQLite v6、Backup API 或恢复保护流程。

@@ -118,6 +118,33 @@ fn main() {
                 )?;
                 return Ok(Value::Null);
             }
+            if name == "seed_test_history" {
+                // Fixed fixtures only, behind test-harness and the marked-directory guard.
+                // No SQL/path input is accepted by the bridge or production IPC.
+                if db.is_none() {
+                    *db = Some(Database::open(&root)?);
+                }
+                *db = None;
+                let mut conn = rusqlite::Connection::open(root.join("nexus.sqlite"))
+                    .map_err(|_| "test history DB")?;
+                conn.pragma_update(None, "foreign_keys", true)
+                    .map_err(|_| "test history FK")?;
+                let tx = conn.transaction().map_err(|_| "test history transaction")?;
+                let stamp = "2026-12-01T00:00:00.000Z";
+                for i in 0..205 {
+                    let id = format!("history-{i:03}");
+                    tx.execute("INSERT INTO task_runs(id,title,kind,cwd,status,created_at) VALUES(?1,?1,'command',?2,'success',?3)",rusqlite::params![id,root.to_string_lossy(),stamp]).map_err(|_| "test process history")?;
+                    for kind in ["workflow", "collaboration"] {
+                        let run = format!("{kind}-{id}");
+                        tx.execute("INSERT INTO plan_runs(id,name,kind,nodes_json,status,created_at) VALUES(?1,?1,?2,'[]','success',?3)",rusqlite::params![run,kind,stamp]).map_err(|_| "test plan history")?;
+                        tx.execute("INSERT INTO plan_steps(run_id,node_id,title,status,output,created_at) VALUES(?1,'step','Historical step','success','HISTORICAL_RESULT',?2)",rusqlite::params![run,stamp]).map_err(|_| "test step history")?;
+                    }
+                    tx.execute("INSERT INTO schedule_runs(id,name,scheduled_at,status,created_at) VALUES(?1,?1,?2,'success',?2)",rusqlite::params![id,stamp]).map_err(|_| "test schedule history")?;
+                }
+                tx.execute("INSERT INTO run_logs(run_id,content,created_at) VALUES('history-000','OLD_PROCESS_OUTPUT',?1)",[stamp]).map_err(|_| "test old output")?;
+                tx.commit().map_err(|_| "test history commit")?;
+                return Ok(Value::Null);
+            }
             if db.is_none() {
                 *db = Some(Database::open(&root)?);
             }
@@ -133,6 +160,7 @@ fn main() {
                     let changed = !matches!(
                         &request,
                         nexus_lib::automation::types::ScheduleRequest::Overview
+                            | nexus_lib::automation::types::ScheduleRequest::History { .. }
                     );
                     let value = database.schedule_request(request)?;
                     drop(db);

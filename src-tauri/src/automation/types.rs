@@ -47,6 +47,12 @@ pub struct ScheduleRun {
 )]
 pub enum ScheduleRequest {
     Overview,
+    History {
+        cursor: Option<crate::database::history::HistoryCursor>,
+    },
     Save(ScheduleInput),
-    Delete { id: String, version: i64 },
+    Delete {
+        id: String,
+        version: i64,
+    },
 }

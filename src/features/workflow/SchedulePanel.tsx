@@ -9,9 +9,13 @@ import { desktop } from '../../services/platform'
 import { useWorkspace } from '../../stores/workspaceStore'
 import { useI18n } from '../../i18n'
 import { Badge, Button, Modal, SectionHeading, formatTime } from '../../components/ui'
+import { HistoryPager } from '../../components/HistoryPager'
+import { useHistory } from '../../hooks/useHistory'
+const historyEvents = ['schedule', 'plan', 'restored'] as const
 export function SchedulePanel() {
   const t = useI18n()
   const demo = useWorkspace((s) => s.demo)
+  const history = useHistory(scheduleService.history, historyEvents, !demo)
   const [data, setData] = useState<ScheduleOverview>({ schedules: [], runs: [] })
   const [plans, setPlans] = useState<Plan[]>([])
   const [form, setForm] = useState<ScheduleInput | null>(null)
@@ -137,34 +141,36 @@ export function SchedulePanel() {
       ) : (
         <p className="runtime-hint">{t('尚无定时任务，先保存一个执行计划。')}</p>
       )}
-      {data.runs.length > 0 && (
-        <details className="schedule-history">
-          <summary>{t('自动化执行记录')}</summary>
-          <div className="runtime-table">
-            <table>
-              <thead>
-                <tr>
-                  <th>{t('任务名称')}</th>
-                  <th>{t('计划时间')}</th>
-                  <th>{t('状态')}</th>
+      <details className="schedule-history">
+        <summary>{t('自动化执行记录')}</summary>
+        <div className="runtime-table">
+          <table>
+            <thead>
+              <tr>
+                <th>{t('任务名称')}</th>
+                <th>{t('计划时间')}</th>
+                <th>{t('状态')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {history.items.map((r) => (
+                <tr key={r.id}>
+                  <td>{r.name}</td>
+                  <td>{formatTime(r.scheduledAt)}</td>
+                  <td>
+                    {t(r.status)}
+                    {r.error && <small className="form-error">{t(r.error)}</small>}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {data.runs.map((r) => (
-                  <tr key={r.id}>
-                    <td>{r.name}</td>
-                    <td>{formatTime(r.scheduledAt)}</td>
-                    <td>
-                      {t(r.status)}
-                      {r.error && <small className="form-error">{t(r.error)}</small>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </details>
-      )}
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {!history.loading && !history.error && !history.items.length && (
+          <p className="runtime-hint">{t('尚无执行记录')}</p>
+        )}
+        <HistoryPager history={history} />
+      </details>
       <Modal
         open={!!form}
         onClose={() => {

@@ -203,7 +203,11 @@ async fn schedule_request(
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         let _control = state.process_hub.guard()?;
-        let changed = !matches!(&request, automation::types::ScheduleRequest::Overview);
+        let changed = matches!(
+            &request,
+            automation::types::ScheduleRequest::Save(_)
+                | automation::types::ScheduleRequest::Delete { .. }
+        );
         let mut value = with_database(&app, &state, |db| db.schedule_request(request))?;
         if let Some(object) = value.as_object_mut() {
             object.insert(

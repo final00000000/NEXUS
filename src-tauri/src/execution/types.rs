@@ -53,12 +53,32 @@ pub struct RunLog {
 )]
 pub enum ExecutionRequest {
     Overview,
-    Statistics { days: u32 },
+    Record {
+        id: String,
+    },
+    History {
+        cursor: Option<crate::database::history::HistoryCursor>,
+    },
+    Statistics {
+        days: u32,
+    },
     Start(StartInput),
-    Cancel { id: String },
-    Write { id: String, text: String },
-    Resize { id: String, cols: u16, rows: u16 },
-    Logs { id: String, after: i64 },
+    Cancel {
+        id: String,
+    },
+    Write {
+        id: String,
+        text: String,
+    },
+    Resize {
+        id: String,
+        cols: u16,
+        rows: u16,
+    },
+    Logs {
+        id: String,
+        after: i64,
+    },
 }
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

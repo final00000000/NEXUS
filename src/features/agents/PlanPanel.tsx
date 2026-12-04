@@ -12,6 +12,11 @@ import { desktop } from '../../services/platform'
 import { useWorkspace } from '../../stores/workspaceStore'
 import { useData } from '../../stores/dataStore'
 import { Badge, Button, Modal, SectionHeading } from '../../components/ui'
+import { HistoryPager } from '../../components/HistoryPager'
+import { useHistory } from '../../hooks/useHistory'
+import type { HistoryCursor } from '../../domain/history'
+
+const historyEvents = ['plan', 'plansChanged', 'restored'] as const
 
 function newStep(index: number): StepSpec {
   return {
@@ -35,6 +40,11 @@ export function PlanPanel({
 }) {
   const t = useI18n()
   const demo = useWorkspace((s) => s.demo)
+  const readHistory = useCallback(
+    (cursor: HistoryCursor | null) => planService.history(kind, cursor),
+    [kind],
+  )
+  const history = useHistory(readHistory, historyEvents, !demo)
   const notify = useWorkspace((s) => s.notify)
   const theme = useWorkspace((s) => s.snapshot.preferences.theme)
   const data = useData((s) => s.overview)
@@ -215,6 +225,22 @@ export function PlanPanel({
       ) : (
         <p className="runtime-hint">{t('还没有执行计划。先拆解步骤，再分配 Agent 或模型。')}</p>
       )}
+      {overview.runs
+        .filter((r) => r.kind === kind && r.status === 'running')
+        .map((r) => (
+          <div className="record-actions" key={r.id}>
+            <span>
+              {r.name} · {t('running')}
+            </span>
+            <Button
+              disabled={busy}
+              variant="danger"
+              onClick={() => void action(planService.cancel)}
+            >
+              {t('取消执行')}
+            </Button>
+          </div>
+        ))}
       <div className="runtime-table">
         <table>
           <thead>
@@ -225,34 +251,31 @@ export function PlanPanel({
             </tr>
           </thead>
           <tbody>
-            {overview.runs
-              .filter((r) => r.kind === kind)
-              .map((r) => (
-                <tr key={r.id}>
-                  <td>{r.name}</td>
-                  <td>{t(r.status)}</td>
-                  <td>
-                    <Button
-                      onClick={() =>
-                        void action(async () => {
-                          setSteps(await planService.steps(r.id))
-                          setRun(r)
-                        })
-                      }
-                    >
-                      {t('查看结果')}
-                    </Button>
-                    {r.status === 'running' && (
-                      <Button variant="danger" onClick={() => void action(planService.cancel)}>
-                        {t('取消执行')}
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
+            {history.items.map((r) => (
+              <tr key={r.id}>
+                <td>{r.name}</td>
+                <td>{t(r.status)}</td>
+                <td>
+                  <Button
+                    onClick={() =>
+                      void action(async () => {
+                        setSteps(await planService.steps(r.id))
+                        setRun(r)
+                      })
+                    }
+                  >
+                    {t('查看结果')}
+                  </Button>
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
+      {!history.loading && !history.error && !history.items.length && (
+        <p className="runtime-hint">{t('尚无执行记录')}</p>
+      )}
+      <HistoryPager history={history} />
       <Modal
         open={!!form}
         onClose={() => {

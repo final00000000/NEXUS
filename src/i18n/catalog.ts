@@ -1,5 +1,11 @@
 /** UI copy only. User-entered content is never passed through this catalog. */
 const bilingual = `
+执行历史分页|Execution history pages
+正在读取历史…|Loading history…
+第 {0} 页 · 每页最多 50 条|Page {0} · Up to 50 records per page
+返回最新|Back to latest
+HISTORY_CURSOR|Invalid history cursor. Return to the latest page and try again.
+EXEC_MISSING|This execution record no longer exists. Select another record.
 关闭标签|Close tab
 画布草稿已保存，可在下方配置执行计划。|Canvas draft saved. Configure an execution plan below.
 暂无任务生命周期日志。详细输出请在上方执行历史中查看。|No task lifecycle logs yet. View detailed output in execution history above.
@@ -742,6 +748,8 @@ export const zh: Record<string, string> = {
   PLAN_CYCLE: '依赖关系存在循环，请调整连接。',
   PLAN_DEPENDENCY: '依赖步骤不存在或指向自身。',
   PLAN_DUPLICATE: '步骤标识不能重复。',
+  HISTORY_CURSOR: '历史游标无效，请返回最新记录后重试。',
+  EXEC_MISSING: '此执行记录已不存在，请选择其他记录。',
   PLAN_ASSIGNMENT: '请为步骤指定 Agent 或模型。',
   PLAN_TOOL: '不支持此工具。',
   PLAN_CONFLICT: '计划已经变更，请刷新后重试。',

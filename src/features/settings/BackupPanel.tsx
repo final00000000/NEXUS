@@ -20,13 +20,13 @@ export function BackupPanel({ recovery = false }: { recovery?: boolean }) {
   async function list() {
     setItems(await (recovery ? dataService.recoveryList() : dataService.backups()))
   }
-  async function run(operation: () => Promise<unknown>, success: string) {
+  async function run(operation: (() => Promise<unknown>) | null, success: string) {
     if (busy) return
     setBusy(true)
     setError('')
     setMessage('')
     try {
-      await operation()
+      await operation?.()
       setMessage(success)
       await list()
       if (!recovery) await refresh()
@@ -68,7 +68,7 @@ export function BackupPanel({ recovery = false }: { recovery?: boolean }) {
             {t('立即备份')}
           </Button>
         )}
-        <Button disabled={busy} onClick={() => void run(list, t('备份列表已刷新'))}>
+        <Button disabled={busy} onClick={() => void run(null, t('备份列表已刷新'))}>
           {t('刷新备份')}
         </Button>
         {!recovery && (

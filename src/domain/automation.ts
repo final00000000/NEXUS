@@ -1,3 +1,4 @@
+import type { HistoryCursor, HistoryPage } from './history'
 export interface ScheduleInput {
   id?: string
   version?: number
@@ -31,6 +32,7 @@ export interface ScheduleOverview {
   error?: string | null
 }
 export interface ScheduleContract {
+  history: [{ cursor: HistoryCursor | null }, HistoryPage<ScheduleRun>]
   overview: [undefined, ScheduleOverview]
   save: [ScheduleInput, string]
   delete: [{ id: string; version: number }, null]

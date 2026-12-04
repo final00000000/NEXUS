@@ -1,6 +1,9 @@
 import { planRepository as repository } from '../repositories/planRepository'
 import type { PlanInput } from '../domain/plans'
+import type { HistoryCursor } from '../domain/history'
 export const planService = {
+  history: (kind: PlanInput['kind'], cursor: HistoryCursor | null) =>
+    repository.request('history', { kind, cursor }),
   overview: () => repository.request('overview', undefined),
   save: ({ id, version, name, kind, nodes }: PlanInput) =>
     repository.request('save', { id, version, name, kind, nodes }),
