@@ -23,6 +23,7 @@ npm run tauri:dev
 npm run check
 npm run test:e2e
 npm run tauri:build
+npm run release:check
 cd src-tauri
 cargo fmt --check
 cargo test --locked
@@ -44,6 +45,7 @@ cargo clippy --locked --all-targets --features test-harness -- -D warnings
 - Terminal 真实 PowerShell ConPTY、多进程标签、命令执行、输入、输出、取消、历史和本次输入重执行；Codex/Gemini CLI 只读任务入口。
 - Agent Center 手动/模型建议拆解、依赖校验、Agent 分配、顺序调度与结果汇总。
 - 自动化间隔调度、暂停/启用、错过策略、触发历史；恢复与计划变更后暂停，原子领取防重复。
+- 进程、协作/工作流和自动化历史每页 50 条，支持上一页/下一页/返回最新；实时事件保留当前页，可查看较早记录的输出和结果。
 - 明确标记且默认关闭的演示视图，用于预览未来的数据丰富状态。
 
 模型配置保存不代表连接成功；需手动测试。Agent 在线状态来自实际运行记录。外部模型与 CLI 需要用户自行配置账户；自动验收只使用本机进程和本机 HTTP 服务，不使用用户付费服务。
@@ -83,6 +85,8 @@ cargo clippy --locked --all-targets --features test-harness -- -D warnings
 - docs/PHASE5_IMPLEMENTATION.md：协作计划、调度和汇总。
 - docs/PHASE6_IMPLEMENTATION.md：记忆、知识关联与自动化。
 - docs/TECH_DEBT.md：未阻断交付的技术债。
+- docs/HISTORY_BACKUP_PLAN.md：历史分页、备份性能与发行检查实施记录。
+- docs/RELEASE.md：Windows 产物校验、签名门禁与待验收项。
 - docs/ENVIRONMENT.md：环境检查。
 - docs/PHASE-0-PLAN.md / docs/PHASE-1-PLAN.md：实施计划。
 - docs/VALIDATION.md：实际检查结果与已知限制。

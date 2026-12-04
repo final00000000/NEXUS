@@ -1,5 +1,36 @@
 # NEXUS 验证记录
 
+## 2026-12-04：历史分页、备份性能与发行检查
+
+本轮实际实现见 HISTORY_BACKUP_PLAN.md，自审见 REVIEW.md，发行条件见 RELEASE.md。沿用 SQLite v6、既有 UI 和依赖版本。
+
+| 检查                         | 已执行结果                                                                                                               |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| TypeScript / Vite / 前端测试 | npm run check 通过，30/30；最终交互保护后 npm test 再次 30/30，E2E/桌面构建重新编译生产资源                              |
+| Rust                         | cargo test --locked 44/44；cargo fmt --check、严格 Clippy（all-targets + test-harness）通过                              |
+| 完整 Edge E2E                | 17/17，1366×768，2 workers，2.6 分钟                                                                                     |
+| 最后局部回归                 | 最后交互保护修改后，历史/备份及工作区回归 8/8，1.0 分钟                                                                  |
+| 数据库新增测试               | 231 条/类型、相同时间戳、插入后游标稳定、类型隔离、定义删除保留历史、非法游标、旧 running/主键读取                       |
+| 备份新增测试                 | 三次保存和概览查询触发 0 次备份内容校验；文件损坏/删除后重新检查；损坏恢复拒绝；路径错误警告及恢复后清除；原导入警告保留 |
+| 新增 UI 测试                 | 205 条/类型 SQLite fixture，旧终端输出请求/计划结果、事件保留当前页、错误重试、备份刷新仅一次列表请求                    |
+| 视觉                         | 已检查真实测试库的 Workflow 历史分页截图；无横向溢出，原字体/间距/双语保留                                               |
+| 格式与依赖                   | Prettier、git diff --check 通过；npm audit 0 vulnerabilities；已发布迁移和 lock 文件无修改                               |
+| Windows 产物                 | npm run tauri:build 最终成功生成 EXE 与 NSIS                                                                             |
+| 本机发行检查                 | release:check 通过，两个产物 NotSigned；严格 --require-signature 按预期返回失败，未报告签名通过                          |
+| 原生启动                     | release EXE 实际启动，Responding=True，标题 NEXUS · AI 控制中心；只关闭本轮启动的验证实例，正常退出                      |
+| 用户数据                     | 启动前后 v6、integrity_check=ok、原 1 条任务完整行摘要相同；没有写入验收记录                                             |
+
+如实记录过程失败：首次完整回归 17/17 通过；交互保护后的局部回归曾 7/8，一项真实 PowerShell 进程在默认 5 秒断言内仍 running。仅将此进程等待调整为与已有进程测试一致的 20 秒预算，最终 8/8。发行脚本初次签名检查因继承 PowerShell 7 模块目录无法加载 Windows PowerShell 安全模块，已隔离子进程模块路径，随后正确读到 NotSigned。旧包检查曾因产物早于源码返回非零，最终重新打包后本机检查通过。
+
+最终产物（覆盖下方旧记录）：
+
+- `src-tauri/target/release/nexus-desktop.exe`：14,687,232 字节，SHA-256 `6CE6399786DB23FB30137608551D260E3BD21B7DAA30A3FB78E94E8415331DBF`。
+- `src-tauri/target/release/bundle/nsis/NEXUS_0.1.0_x64-setup.exe`：3,956,254 字节，SHA-256 `FCD14B564930FE5E0BE1656214309B9169AC98A3EC735DFC32B3B07B219C522B`。
+- 本机检查清单：`artifacts/release-check.json`；严格模式：`artifacts/release-check-signed.json`，不提交到 Git。
+- 用户任务完整行 JSON 摘要启动前后均为 `6BD406F2FD2C829BE41EF603F4D723A9F23802238D7F6D067092A5495EBCC301`。
+
+未执行：可信代码签名、NSIS 安装/升级/卸载、更新发布、付费模型/CLI 账户调用、原生窗口逐控件点击。没有已知本轮 P0/P1 阻断问题，剩余边界记录为 TECH_DEBT.md 的 P2。
+
 ## 2026-12-04：运行反馈与空闲查询增强
 
 本轮实施与自审见 IMPROVEMENTS_20261204.md、REVIEW.md。
