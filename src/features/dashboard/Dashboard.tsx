@@ -26,6 +26,7 @@ import {
 } from 'lucide-react'
 import { useWorkspace } from '../../stores/workspaceStore'
 import { useData } from '../../stores/dataStore'
+import { useExecution } from '../../stores/executionStore'
 import { DataStatus } from '../../components/DataStatus'
 import { activitySeries } from '../../domain/workspace'
 import { demoTasks, demoUsage, demoTokenTotal } from '../../data/demo'
@@ -116,6 +117,8 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
 
   const { snapshot, runtime, demo, navigate, archiveTask, deleteTask, saving } = useWorkspace()
   const overview = useData((s) => s.overview)
+  const execution = useExecution((s) => s.overview)
+  const running = execution?.runs.filter((r) => r.status === 'running') ?? []
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
   const [deleteId, setDeleteId] = useState<string | null>(null)
@@ -131,17 +134,17 @@ export function Dashboard({ onNewTask }: { onNewTask(): void }) {
   const metrics = [
     {
       label: t('在线 AGENT'),
-      value: demo ? '3' : '0',
+      value: demo ? '3' : String(new Set(running.map((r) => r.agentId).filter(Boolean)).size),
       suffix: demo ? '/ 3' : `/ ${overview?.agents.length ?? 0}`,
       icon: Bot,
       detail: demo
         ? t('示例 · 3 个协作角色')
-        : t('{0} 个本地配置 · 运行时待接入', [overview?.agents.length ?? 0]),
+        : t('{0} 个本地配置 · 状态来自真实进程', [overview?.agents.length ?? 0]),
       accent: 'purple',
     },
     {
       label: t('执行中任务'),
-      value: demo ? '2' : '0',
+      value: demo ? '2' : String(running.length),
       suffix: '',
       icon: CircleDot,
       detail: demo ? t('示例 · 12 个已完成') : t('{0} 个草稿已准备好', [draftCount]),

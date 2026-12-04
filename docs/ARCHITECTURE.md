@@ -78,4 +78,8 @@ OpenAI 使用 Chat Completions；自定义兼容服务采用同协议，分别�
 
 请求与响应正文不写调用记录；工作台结果仅会话内存保留。用量采用服务原值，缺失显示未知；统计注明未完整报告调用数。中断记录因无法确认完成时间/费用，不追加伪造 token_usage。旧凭据版本保留供数据库备份引用使用，显式移除仅删除当前版本，跨设备恢复要求重新配置。
 
-已知容量限制及后续工作见 TECH_DEBT.md，Phase 4 CLI 执行尚未接入。
+## Phase 4 执行服务
+
+Terminal / executionStore → executionService → executionRepository → execution_request → ProcessHub / Database。PowerShell 交互使用 ConPTY/xterm，一次性命令和只读 CLI 使用标准管道。真实执行状态保存在 task_runs，分页输出保存在 run_logs；不改写任务草稿的生命周期。进程控制锁覆盖开始与恢复校验，Windows Job Object 管理子进程树，退出结束进程、重启标记中断。详见 PHASE4_IMPLEMENTATION.md。
+
+已知容量限制及后续工作见 TECH_DEBT.md。

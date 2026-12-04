@@ -15,7 +15,7 @@ fn v2_upgrade_model_calls_options_restore_and_interruption() {
     let id = ModelRepository::save(&conn, &config).unwrap();
     drop(conn);
     let mut db = Database::open(root.path()).unwrap();
-    assert_eq!(db.info().unwrap().schema_version, 3);
+    assert_eq!(db.info().unwrap().schema_version, migrations::VERSION);
     assert_eq!(
         db.load_workspace().unwrap().snapshot.unwrap()["preferences"]["locale"],
         "en-US"
@@ -265,7 +265,7 @@ fn initialize_reopen_and_preserve_all_core_entities() {
             TaskLogRepository::list(&db.conn, "task-1").unwrap().len(),
             1
         );
-        assert_eq!(overview.database.schema_version, 3);
+        assert_eq!(overview.database.schema_version, migrations::VERSION);
     }
 }
 #[test]
@@ -277,7 +277,7 @@ fn upgrades_v1_preserving_rows_and_records_checksums() {
     ModelRepository::save(&conn, &model("Historical model")).unwrap();
     drop(conn);
     let db = Database::open(root.path()).unwrap();
-    assert_eq!(db.info().unwrap().schema_version, 3);
+    assert_eq!(db.info().unwrap().schema_version, migrations::VERSION);
     assert_eq!(
         db.load_workspace().unwrap().snapshot.unwrap()["revision"],
         4

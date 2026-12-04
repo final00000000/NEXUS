@@ -17,6 +17,7 @@ import { TaskDialog } from '../components/TaskDialog'
 import { Dashboard } from '../features/dashboard/Dashboard'
 import { Button, Modal } from '../components/ui'
 import { useData } from '../stores/dataStore'
+import { useExecution } from '../stores/executionStore'
 const Agents = lazy(() => import('../features/agents/Agents'))
 const Models = lazy(() => import('../features/models/Models'))
 const Terminal = lazy(() => import('../features/terminal/Terminal'))
@@ -58,6 +59,12 @@ function WorkspaceApp() {
   }, [initialize])
   useEffect(() => {
     if (ready) void useData.getState().refresh()
+  }, [ready])
+  useEffect(() => {
+    if (!ready) return
+    void useExecution.getState().refresh()
+    const timer = window.setInterval(() => void useExecution.getState().refresh(), 1000)
+    return () => clearInterval(timer)
   }, [ready])
   useEffect(() => {
     document.documentElement.dataset.theme = snapshot.preferences.theme

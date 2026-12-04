@@ -4,7 +4,7 @@
 
 ## 结构与迁移
 
-当前 user_version=3。001_core.sql 创建业务表、schema_migrations、workspace_meta、activities、workflows；002_indexes.sql 添加检索索引；003_model_runtime.sql 新增 model_options、model_calls 以及 token_usage.usage_reported。前两个迁移未修改。每个 migration 在 IMMEDIATE 事务中执行并记录规范化换行后的 SHA-256、版本、应用时间；user_version 同事务更新。
+当前 user_version=4。001_core.sql 创建业务表、schema_migrations、workspace_meta、activities、workflows；002_indexes.sql 添加检索索引；003_model_runtime.sql 新增 model_options、model_calls 以及 token_usage.usage_reported；004_execution.sql 新增 task_runs/run_logs。既有迁移未修改。每个 migration 在 IMMEDIATE 事务中执行并记录规范化换行后的 SHA-256、版本、应用时间；user_version 同事务更新。
 
 启动执行 integrity_check、foreign_key_check，验证已执行迁移的校验和及实际 sqlite_master 结构，拒绝未知数据库、未来版本、结构篡改。迁移前使用 Backup API 创建 pre-migration 备份。迁移失败不重置或吞错。未来变更必须追加 SQL migration，不能编辑已发布文件。
 

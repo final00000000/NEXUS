@@ -1,15 +1,17 @@
 pub mod database;
+pub mod execution;
 pub mod model_runtime;
 mod storage;
 
 use serde::Serialize;
-use std::sync::Mutex;
-use tauri::{Manager, State};
+use std::sync::{Arc, Mutex};
+use tauri::{Emitter, Manager, State};
 
 struct AppState {
-    database: Mutex<Option<database::Database>>,
+    database: execution::SharedDatabase,
     started_at: String,
     model_gate: model_runtime::RuntimeGate,
+    process_hub: execution::ProcessHub,
 }
 
 #[derive(Serialize)]
@@ -83,6 +85,14 @@ async fn data_request(
 ) -> Result<serde_json::Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
+        let _process_guard = state.process_hub.guard()?;
+        if matches!(
+            &request,
+            database::models::DataRequest::RestoreBackup { .. }
+        ) && state.process_hub.active()? > 0
+        {
+            return Err("EXEC_ACTIVE: 请先停止运行中的进程再恢复数据库。".into());
+        }
         let _lease = if matches!(
             &request,
             database::models::DataRequest::SaveModel(_)
@@ -103,9 +113,10 @@ async fn data_request(
 pub fn run() {
     tauri::Builder::default()
         .manage(AppState {
-            database: Mutex::new(None),
+            database: Arc::new(Mutex::new(None)),
             started_at: chrono::Utc::now().to_rfc3339(),
             model_gate: model_runtime::RuntimeGate::default(),
+            process_hub: execution::ProcessHub::default(),
         })
         .invoke_handler(tauri::generate_handler![
             runtime_info,
@@ -115,10 +126,40 @@ pub fn run() {
             recovery_request,
             model_request,
             model_call,
-            cancel_model_call
+            cancel_model_call,
+            execution_request
         ])
-        .run(tauri::generate_context!())
-        .expect("NEXUS desktop runtime could not start");
+        .build(tauri::generate_context!())
+        .expect("NEXUS desktop runtime could not start")
+        .run(|app, event| {
+            if matches!(
+                event,
+                tauri::RunEvent::Exit | tauri::RunEvent::ExitRequested { .. }
+            ) {
+                app.state::<AppState>().process_hub.shutdown();
+            }
+        });
+}
+
+#[tauri::command]
+async fn execution_request(
+    app: tauri::AppHandle,
+    request: execution::types::ExecutionRequest,
+) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        with_database(&app, &state, |_| Ok(()))?;
+        let event_app = app.clone();
+        state.process_hub.request(
+            state.database.clone(),
+            request,
+            Arc::new(move |event| {
+                let _ = event_app.emit("nexus-runtime", event);
+            }),
+        )
+    })
+    .await
+    .map_err(|_| "EXEC_WORKER".to_owned())?
 }
 
 #[tauri::command]

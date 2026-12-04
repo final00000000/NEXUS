@@ -5,6 +5,7 @@ import type { Agent, AgentInput } from '../../domain/data'
 import { dataService } from '../../services/dataService'
 import { desktop } from '../../services/platform'
 import { useData } from '../../stores/dataStore'
+import { useExecution } from '../../stores/executionStore'
 import { Badge, Button, EmptyState, Modal, SectionHeading } from '../../components/ui'
 import { DataStatus } from '../../components/DataStatus'
 
@@ -19,6 +20,7 @@ export function AgentManager({ query }: { query: string }) {
   const t = useI18n()
 
   const { overview, busy, mutate, error } = useData()
+  const executions = useExecution((s) => s.overview)
   const [form, setForm] = useState<AgentInput | null>(null)
   const [removing, setRemoving] = useState<Agent | null>(null)
   const agents =
@@ -29,7 +31,7 @@ export function AgentManager({ query }: { query: string }) {
     <section>
       <SectionHeading
         title={t('本地 Agent 配置')}
-        subtitle={t('配置可持久保存；运行时尚未启动')}
+        subtitle={t('配置持久保存；运行状态来自当前执行记录')}
         action={
           <Button disabled={!desktop} onClick={() => setForm({ ...blank })}>
             <Plus size={15} />
@@ -46,7 +48,13 @@ export function AgentManager({ query }: { query: string }) {
                 <span className="agent-avatar purple">
                   <Bot size={23} />
                 </span>
-                <Badge>{agent.status === 'disabled' ? t('已禁用') : t('离线')}</Badge>
+                <Badge>
+                  {executions?.runs.some((r) => r.agentId === agent.id && r.status === 'running')
+                    ? t('running')
+                    : agent.status === 'disabled'
+                      ? t('已禁用')
+                      : t('离线')}
+                </Badge>
               </div>
               <h2>
                 {agent.name}

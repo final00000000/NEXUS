@@ -48,7 +48,7 @@ export default function Agents() {
         }
       />
       <PhaseNotice phase={4}>
-        {t('Agent 配置保存在本地 SQLite。真实 CLI 与任务执行将在 Phase 4 接入。')}
+        {t('Agent 配置保存在本地 SQLite，可在终端分配任务并查看真实执行状态。')}
       </PhaseNotice>
       <div className="section-toolbar">
         <div className="tab-label">
@@ -153,17 +153,17 @@ export default function Agents() {
         open={info}
         onClose={() => setInfo(false)}
         title={t('接入你的第一个 Agent')}
-        subtitle={t('真实运行时计划在 Phase 4 交付。')}
+        subtitle={t('在终端选择工作目录、CLI 和 Agent 后执行任务。')}
       >
         <div className="modal-body">
           <p>
             {t(
-              '将支持 Codex CLI、Gemini CLI 的进程管理、实时输出、任务分配与终止。当前不会启动进程或读取 CLI 凭据。',
+              '已支持 Codex CLI、Gemini CLI 进程、实时输出和终止。登录由本机 CLI 管理，执行前需选择任务和工作目录。',
             )}
           </p>
           <div className="inline-note">
             <TerminalSquare size={18} />
-            {t('可先查看终端工作台的布局。')}
+            {t('打开终端工作台创建真实任务。')}
           </div>
         </div>
         <div className="modal-footer">

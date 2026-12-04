@@ -3,7 +3,7 @@
 ## Project context
 
 - Workspace: `NEXUS`.
-- 当前范围：Phase 0–2 已交付，本轮为 Phase 3 模型中心、中文默认与中英文切换、字体清晰度改进。Phase 4+ 需另立实施计划，禁止把 CLI 执行混入本阶段。
+- 当前范围：Phase 0–3 已交付，用户已授权连续实施 Phase 4–6 并自测、自查、优化。阶段计划见 docs/PHASE4_6_PLAN.md；按进程运行时 → 多 Agent 协作 → 记忆与自动化顺序推进。
 - Stack: Tauri 2 / Rust, React / TypeScript / Vite, Tailwind, Framer Motion, ECharts, React Flow, Zustand, one rusqlite backend with bundled SQLite.
 - Read docs/ARCHITECTURE.md before changing module boundaries and docs/DATABASE.md before persistence changes. Root documents are entry points.
 - Keep pages, domain rules, stores, repositories and system adapters separate. Never put all application logic in App.tsx.

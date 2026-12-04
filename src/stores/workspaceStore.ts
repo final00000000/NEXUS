@@ -151,7 +151,7 @@ export function makeWorkspaceStore(
             version: 1,
           })
           activity(snapshot, 'task', `创建任务草稿「${clean.title}」`)
-        }, '任务草稿已保存。执行能力将在 Phase 4 接入。')
+        }, '任务草稿已保存，可在终端关联并执行。')
       },
       archiveTask(id) {
         return mutate((snapshot) => {

@@ -1,156 +1,261 @@
-import { useI18n } from '../../i18n'
 import { useState } from 'react'
-import { ChevronRight, Command, Plus, RotateCcw, Shield, TerminalSquare, X } from 'lucide-react'
+import { Plus, Square, TerminalSquare, RotateCcw } from 'lucide-react'
+import { useI18n } from '../../i18n'
+import { useExecution } from '../../stores/executionStore'
 import { useWorkspace } from '../../stores/workspaceStore'
+import { useData } from '../../stores/dataStore'
+import { Badge, Button, EmptyState, Modal, PageHeader } from '../../components/ui'
+import type { RunKind, StartRun } from '../../domain/execution'
+import { TerminalView } from './TerminalView'
 import { TaskHistory } from './TaskHistory'
-import { Badge, Button, IconButton, PageHeader, PhaseNotice } from '../../components/ui'
-interface Session {
-  id: string
-  name: string
-}
 export default function Terminal() {
   const t = useI18n()
-
-  const [sessions, setSessions] = useState<Session[]>([{ id: 'initial', name: 'PowerShell 1' }])
-  const [active, setActive] = useState('initial')
-  const [next, setNext] = useState(2)
-  const { notify, runtime } = useWorkspace()
-  const add = () => {
-    if (sessions.length >= 8) {
-      notify(t('最多打开 8 个终端布局标签。'))
-      return
+  const state = useExecution()
+  const { snapshot, runtime, demo } = useWorkspace()
+  const overview = useData((s) => s.overview)
+  const agents = overview?.agents ?? []
+  const [open, setOpen] = useState(false)
+  const [cwd, setCwd] = useState('')
+  const [kind, setKind] = useState<RunKind>('shell')
+  const [prompt, setPrompt] = useState('')
+  const [taskId, setTaskId] = useState('')
+  const [agentId, setAgentId] = useState('')
+  const [last, setLast] = useState<StartRun | null>(null)
+  const runs = state.overview?.runs ?? []
+  const active = runs.find((r) => r.id === state.selected) ?? runs[0]
+  async function start(input?: StartRun) {
+    const request = input ?? {
+      title:
+        snapshot.tasks.find((r) => r.id === taskId)?.title ??
+        (kind === 'shell' ? 'PowerShell' : `${kind} · ${prompt.slice(0, 50)}`),
+      kind,
+      cwd,
+      prompt,
+      taskId: taskId || null,
+      agentId: agentId || null,
+      timeoutSeconds: 900,
     }
-    const id = crypto.randomUUID()
-    setSessions([...sessions, { id, name: `PowerShell ${next}` }])
-    setNext(next + 1)
-    setActive(id)
-  }
-  const close = (id: string) => {
-    const remaining = sessions.filter((s) => s.id !== id)
-    setSessions(remaining)
-    if (active === id) setActive(remaining[0]?.id ?? '')
+    if (await state.start(request)) {
+      setLast(request)
+      setOpen(false)
+    }
   }
   return (
     <div>
       <PageHeader
         eyebrow="YOUR TOOLS, ONE WORKSPACE"
         title={t('Terminal')}
-        description={t('命令、上下文与输出，在同一个工作流中。')}
+        description={t('真实进程、实时输出和可追溯的执行记录。')}
         actions={
-          <Button onClick={add}>
+          <Button
+            variant="primary"
+            onClick={() => setOpen(true)}
+            disabled={demo || runtime?.mode !== 'desktop'}
+          >
             <Plus size={16} />
-            {t('新建标签')}
+            {t('新建终端任务')}
           </Button>
         }
       />
-      <PhaseNotice phase={4}>
-        {t('当前为终端布局预览，不执行命令。真实 PTY、CLI 进程与流式输出将在 Phase 4 接入。')}
-      </PhaseNotice>
+      <p className="runtime-hint">
+        {t(
+          'PowerShell 按本机权限执行；Codex/Gemini 默认只读。关闭应用将停止进程，重启后保留历史。',
+        )}
+      </p>
+      {state.error && (
+        <p role="alert" className="form-error">
+          {t(state.error)}
+        </p>
+      )}
       <section className="terminal-window">
         <div className="terminal-tabs" role="tablist" aria-label={t('终端会话')}>
-          {sessions.map((session) => (
-            <div
-              className={`terminal-tab ${active === session.id ? 'selected' : ''}`}
-              key={session.id}
-            >
+          {runs
+            .filter((r) => r.status === 'running' || r.id === active?.id)
+            .map((r) => (
               <button
+                key={r.id}
                 role="tab"
-                aria-selected={active === session.id}
-                onClick={() => setActive(session.id)}
+                aria-selected={r.id === active?.id}
+                className={`terminal-tab ${r.id === active?.id ? 'selected' : ''}`}
+                onClick={() => state.select(r.id)}
               >
                 <TerminalSquare size={14} />
-                {session.name}
+                {r.title}
+                <Badge tone={r.status === 'running' ? 'green' : 'neutral'}>{t(r.status)}</Badge>
               </button>
-              <IconButton label={t('关闭 {0}', [session.name])} onClick={() => close(session.id)}>
-                <X size={13} />
-              </IconButton>
-            </div>
-          ))}
-          <IconButton label={t('添加终端标签')} onClick={add}>
-            <Plus size={16} />
-          </IconButton>
-          <span className="terminal-tab-spacer" />
-          <Badge tone="amber">{t('未连接进程')}</Badge>
+            ))}
         </div>
         {active ? (
-          <div className="terminal-body">
-            <div className="terminal-brand">
-              NEXUS <span>{t('终端')}</span>
+          <>
+            <div className="runtime-toolbar">
+              <span>{active.cwd}</span>
+              <span>PID {active.pid ?? '—'}</span>
+              <Badge>{t(active.status)}</Badge>
+              {active.status === 'running' && (
+                <Button variant="danger" onClick={() => void state.cancel(active.id)}>
+                  <Square size={14} />
+                  {t('停止进程')}
+                </Button>
+              )}
+              {active.status !== 'running' && last && (
+                <Button onClick={() => void start(last)} disabled={state.loading}>
+                  <RotateCcw size={14} />
+                  {t('重新执行上次输入')}
+                </Button>
+              )}
             </div>
-            <p className="terminal-comment">// {t('为你的工具保留一处专注空间。')}</p>
-            <div className="terminal-message">
-              <span className="terminal-prompt">›</span>
-              <div>
-                <strong>{t('终端工作台已准备好')}</strong>
-                <p>{t('当前标签仅用于预览布局，没有启动 PowerShell 或其他进程。')}</p>
-              </div>
-            </div>
-            <div className="terminal-code">
-              <p>
-                <span>{t('运行时')}</span>
-                <b>{t('未连接')}</b>
-              </p>
-              <p>
-                <span>{t('工作区')}</span>
-                <b>{runtime?.mode === 'desktop' ? t('桌面 / 本地') : t('浏览器 / 预览')}</b>
-              </p>
-              <p>
-                <span>{t('下一步')}</span>
-                <b>{t('第 4 阶段 · 智能体运行时')}</b>
-              </p>
-            </div>
-            <div className="terminal-input">
-              <ChevronRight size={18} />
-              <input
-                disabled
-                aria-label={t('终端命令输入（Phase 4 开放）')}
-                placeholder={t('命令执行将在真实终端接入后开放')}
-              />
-              <span className="terminal-cursor" />
-            </div>
+            <TerminalView
+              id={active.id}
+              interactive={active.status === 'running' && active.kind === 'shell'}
+            />
+            {active.error && <p className="form-error">{t(active.error)}</p>}
+          </>
+        ) : (
+          <EmptyState
+            icon={TerminalSquare}
+            title={t('尚无执行记录')}
+            description={t('选择本机工作目录，打开 PowerShell 或提交 CLI 任务。')}
+          />
+        )}
+      </section>
+      <section className="panel runtime-history">
+        <h2>{t('执行历史')}</h2>
+        {runs.length ? (
+          <div className="runtime-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>{t('任务')}</th>
+                  <th>{t('类型')}</th>
+                  <th>{t('状态')}</th>
+                  <th>{t('耗时')}</th>
+                  <th>{t('退出码')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {runs.map((r) => (
+                  <tr key={r.id}>
+                    <td>
+                      <button className="text-link" onClick={() => state.select(r.id)}>
+                        {r.title}
+                      </button>
+                    </td>
+                    <td>{r.kind}</td>
+                    <td>{t(r.status)}</td>
+                    <td>{r.durationMs === null ? '—' : `${(r.durationMs / 1000).toFixed(1)} s`}</td>
+                    <td>{r.exitCode ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         ) : (
-          <div className="terminal-empty">
-            <TerminalSquare size={32} />
-            <h3>{t('所有标签已关闭')}</h3>
-            <Button onClick={add}>
-              <Plus size={15} />
-              {t('新建终端标签')}
-            </Button>
-          </div>
+          <p>{t('尚无执行记录')}</p>
         )}
-        <div className="terminal-statusbar">
-          <span>
-            <span className="status-dot" />
-            {t('布局预览')}
-          </span>
-          <span>UTF-8</span>
-          <span>PowerShell</span>
-          <span className="terminal-tab-spacer" />
-          <span>{t('0 个进程')}</span>
-          <button onClick={() => notify(t('当前没有运行中的进程，无需重启。'))}>
-            <RotateCcw size={12} />
-            {t('进程状态')}
-          </button>
-        </div>
       </section>
       <TaskHistory />
-      <div className="terminal-guides">
-        <div>
-          <Command size={19} />
-          <span>
-            <strong>{t('CLI 就在这里')}</strong>
-            <small>{t('预留 Codex CLI 与 Gemini CLI 接入')}</small>
-          </span>
-        </div>
-        <div>
-          <Shield size={19} />
-          <span>
-            <strong>{t('明确的执行边界')}</strong>
-            <small>{t('进程、权限与工作目录将独立管理')}</small>
-          </span>
-        </div>
-      </div>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={t('新建终端任务')}
+        subtitle={t('执行内容和目录由你指定，输出保存在本机。不要输入密钥。')}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void start()
+          }}
+        >
+          <div className="modal-body form-grid">
+            <label>
+              {t('执行方式')}
+              <select
+                value={kind}
+                onChange={(e) => {
+                  setKind(e.target.value as RunKind)
+                  setAgentId('')
+                }}
+              >
+                <option value="shell">PowerShell</option>
+                <option value="command">{t('PowerShell 命令')}</option>
+                <option value="codex">
+                  Codex CLI {state.overview?.capabilities.codex ? '' : t('未安装')}
+                </option>
+                <option value="gemini">
+                  Gemini CLI {state.overview?.capabilities.gemini ? '' : t('未安装')}
+                </option>
+              </select>
+            </label>
+            <label>
+              {t('工作目录')}
+              <input
+                required
+                value={cwd}
+                onChange={(e) => setCwd(e.target.value)}
+                placeholder="D:\\myProject\\NEXUS"
+              />
+            </label>
+            <label>
+              {t('关联任务草稿')}
+              <select
+                value={taskId}
+                onChange={(e) => {
+                  setTaskId(e.target.value)
+                  const task = snapshot.tasks.find((item) => item.id === e.target.value)
+                  if (task) setPrompt(`${task.title}\n${task.description}`)
+                }}
+              >
+                <option value="">{t('不关联')}</option>
+                {snapshot.tasks
+                  .filter((r) => r.status === 'draft')
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.title}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label>
+              {t('分配 Agent')}
+              <select value={agentId} onChange={(e) => setAgentId(e.target.value)}>
+                <option value="">{t('不关联')}</option>
+                {agents
+                  .filter((a) => a.agentType === kind && a.status !== 'disabled')
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            {kind !== 'shell' && (
+              <label className="form-full">
+                {t('命令或任务描述')}
+                <textarea
+                  required
+                  maxLength={8000}
+                  rows={5}
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                />
+              </label>
+            )}
+            {state.error && (
+              <p role="alert" className="form-error">
+                {t(state.error)}
+              </p>
+            )}
+          </div>
+          <div className="modal-footer">
+            <Button type="button" onClick={() => setOpen(false)}>
+              {t('取消')}
+            </Button>
+            <Button variant="primary" disabled={state.loading}>
+              {state.loading ? t('启动中…') : t('开始执行')}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   )
 }

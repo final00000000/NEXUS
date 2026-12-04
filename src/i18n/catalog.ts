@@ -1,5 +1,57 @@
 /** UI copy only. User-entered content is never passed through this catalog. */
 const bilingual = `
+已支持 Codex CLI、Gemini CLI 进程、实时输出和终止。登录由本机 CLI 管理，执行前需选择任务和工作目录。|Codex/Gemini CLI processes support live output and cancellation. The local CLI manages login. Choose a task and working directory before execution.
+打开终端工作台创建真实任务。|Open Terminal to create a real task.
+配置持久保存；运行状态来自当前执行记录|Configuration persists; runtime status comes from active executions.
+草稿保存在本地，可在终端关联并执行。|Drafts are saved locally and can be linked to terminal runs.
+任务草稿已保存，可在终端关联并执行。|Task draft saved. Link it to a terminal run to execute.
+Agent 配置保存在本地 SQLite，可在终端分配任务并查看真实执行状态。|Agent configurations are stored in SQLite. Assign terminal tasks to see real execution status.
+在终端选择工作目录、CLI 和 Agent 后执行任务。|Choose a working directory, CLI and agent in Terminal to run a task.
+真实进程、实时输出和可追溯的执行记录。|Real processes, live output and persistent execution history.
+新建终端任务|New terminal task
+PowerShell 按本机权限执行；Codex/Gemini 默认只读。关闭应用将停止进程，重启后保留历史。|PowerShell uses your local permissions; Codex/Gemini default to read-only. Closing the app stops processes and keeps history.
+停止进程|Stop process
+重新执行上次输入|Run previous input again
+尚无执行记录|No execution history
+选择本机工作目录，打开 PowerShell 或提交 CLI 任务。|Choose a local directory to open PowerShell or submit a CLI task.
+执行历史|Execution history
+任务|Task
+类型|Type
+状态|Status
+耗时|Duration
+退出码|Exit code
+执行内容和目录由你指定，输出保存在本机。不要输入密钥。|You choose the task and directory. Output stays on this device. Do not enter secrets.
+执行方式|Execution mode
+PowerShell 命令|PowerShell command
+未安装|Not installed
+工作目录|Working directory
+关联任务草稿|Link task draft
+不关联|No link
+分配 Agent|Assign agent
+命令或任务描述|Command or task description
+启动中…|Starting…
+开始执行|Start execution
+实时终端输出|Live terminal output
+{0} 个本地配置 · 状态来自真实进程|{0} local configurations · status from real processes
+running|Running
+success|Succeeded
+failed|Failed
+cancelled|Cancelled
+interrupted|Interrupted
+EXEC_DESKTOP|Execution requires the NEXUS desktop app.
+EXEC_DEMO|Execution is disabled in demo mode.
+EXEC_DIRECTORY|Choose an existing absolute local working directory.
+EXEC_INPUT|Check the title, prompt and execution timeout.
+EXEC_NOT_INSTALLED|The selected CLI is not installed or cannot be located.
+EXEC_LIMIT|At most four processes can run at once.
+EXEC_FINISHED|This process has already ended.
+EXEC_TIMEOUT|The process exceeded its time limit and was stopped.
+EXEC_OUTPUT_LIMIT|Output reached the safety limit and the process was stopped.
+EXEC_INTERRUPTED|The previous application session ended before this run finished.
+EXEC_JOB|Unable to establish process tree management. Execution was stopped.
+EXEC_RECORD_FAILED|Process output could not be saved. Execution was stopped.
+EXEC_AGENT_DISABLED|The agent is disabled or does not match the selected CLI.
+EXEC_TASK_MISSING|The linked task draft is unavailable.
 第 {0} 阶段|Phase {0}
 有 {0} 次调用未报告完整用量；Token 合计仅包含已报告数量。|{0} calls did not report full usage; token totals include reported quantities only.
 Agent 节点|Agent node
@@ -533,6 +585,25 @@ export const en: Record<string, string> = Object.fromEntries(
     }),
 )
 export const zh: Record<string, string> = {
+  running: '运行中',
+  success: '已成功',
+  failed: '已失败',
+  cancelled: '已取消',
+  interrupted: '已中断',
+  EXEC_DESKTOP: '执行能力需要 NEXUS 桌面版。',
+  EXEC_DEMO: '演示模式禁止执行任务。',
+  EXEC_DIRECTORY: '请选择已存在的本机绝对路径目录。',
+  EXEC_INPUT: '请检查标题、输入内容和超时设置。',
+  EXEC_NOT_INSTALLED: '未找到所选 CLI，请先安装并配置本机环境。',
+  EXEC_LIMIT: '最多同时运行四个进程。',
+  EXEC_FINISHED: '该进程已结束。',
+  EXEC_TIMEOUT: '执行超时，进程已停止。',
+  EXEC_OUTPUT_LIMIT: '输出达到上限，进程已停止。',
+  EXEC_INTERRUPTED: '上次应用退出时执行尚未完成，未自动重试。',
+  EXEC_JOB: '无法建立进程树管理，已停止执行。',
+  EXEC_RECORD_FAILED: '输出保存失败，已停止执行。',
+  EXEC_AGENT_DISABLED: 'Agent 已禁用或与 CLI 类型不匹配。',
+  EXEC_TASK_MISSING: '关联任务草稿已不存在或被归档。',
   'A TEAM THAT THINKS WITH YOU': '与你共同思考的团队',
   'CONNECT IDEAS. DESIGN THE FLOW.': '连接想法，设计流程',
   'YOUR TOOLS, ONE WORKSPACE': '工具齐备，专注一处',

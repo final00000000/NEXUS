@@ -93,7 +93,7 @@ export function TaskDialog({ open, onClose }: { open: boolean; onClose(): void }
         )}
         <div className="inline-note">
           <FilePlus2 size={16} />
-          <span>{t('草稿只保存在本地。真实执行将在 Phase 4 开启。')}</span>
+          <span>{t('草稿保存在本地，可在终端关联并执行。')}</span>
         </div>
         <div className="modal-footer">
           {error && (

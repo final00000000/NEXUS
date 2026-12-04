@@ -12,15 +12,35 @@ fn main() {
         root.join(".nexus-test-harness").is_file(),
         "refusing a non-test directory"
     );
-    let mut db: Option<Database> = None;
+    let shared: nexus_lib::execution::SharedDatabase =
+        std::sync::Arc::new(std::sync::Mutex::new(None));
+    let hub = nexus_lib::execution::ProcessHub::default();
     for line in io::stdin().lock().lines() {
         let Ok(line) = line else { break };
         let result = (|| -> Result<Value, String> {
             let command: Value = serde_json::from_str(&line).map_err(|_| "invalid test command")?;
             let name = command["command"].as_str().ok_or("missing command")?;
             let args = &command["args"];
+            if name == "execution_request" {
+                {
+                    let mut guard = shared.lock().map_err(|_| "test DB lock")?;
+                    if guard.is_none() {
+                        *guard = Some(Database::open(&root)?);
+                    }
+                }
+                return hub.request(
+                    shared.clone(),
+                    serde_json::from_value(args["request"].clone())
+                        .map_err(|_| "invalid execution request")?,
+                    std::sync::Arc::new(|_| {}),
+                );
+            }
+            let mut db = shared.lock().map_err(|_| "test DB lock")?;
             if name == "close_database" {
-                db = None;
+                if hub.active()? > 0 {
+                    return Err("EXEC_ACTIVE".into());
+                }
+                *db = None;
                 return Ok(Value::Null);
             }
             if name == "runtime_info" {
@@ -39,7 +59,7 @@ fn main() {
                 );
             }
             if name == "seed_test_usage" {
-                db = None;
+                *db = None;
                 let conn = rusqlite::Connection::open(root.join("nexus.sqlite"))
                     .map_err(|_| "cannot open test DB")?;
                 conn.pragma_update(None, "foreign_keys", true)
@@ -60,7 +80,7 @@ fn main() {
                 return Ok(Value::Null);
             }
             if db.is_none() {
-                db = Some(Database::open(&root)?);
+                *db = Some(Database::open(&root)?);
             }
             let database = db.as_mut().ok_or("missing database")?;
             match name {
@@ -113,4 +133,5 @@ fn main() {
         println!("{output}");
         io::stdout().flush().expect("flush bridge output");
     }
+    hub.shutdown();
 }

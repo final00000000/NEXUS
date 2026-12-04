@@ -1,0 +1,48 @@
+.runtime-hint {
+  color: var(--secondary);
+  margin: 0 0 18px;
+  line-height: 1.7;
+}
+.live-terminal {
+  height: 380px;
+  padding: 12px;
+  background: #101115;
+  min-width: 0;
+}
+.runtime-toolbar {
+  display: flex;
+  gap: 14px;
+  padding: 10px 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+.runtime-toolbar > span:first-child {
+  flex: 1;
+  overflow-wrap: anywhere;
+  min-width: 160px;
+}
+.runtime-history {
+  margin-top: 20px;
+  padding: 20px;
+}
+.runtime-table {
+  overflow-x: auto;
+}
+.runtime-table table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.runtime-table td,
+.runtime-table th {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.runtime-table td:first-child {
+  max-width: 350px;
+  overflow-wrap: anywhere;
+}
+.form-full {
+  grid-column: 1 / -1;
+}
