@@ -1,6 +1,7 @@
 pub mod database;
 pub mod execution;
 pub mod model_runtime;
+pub mod orchestration;
 mod storage;
 
 use serde::Serialize;
@@ -12,6 +13,7 @@ struct AppState {
     started_at: String,
     model_gate: model_runtime::RuntimeGate,
     process_hub: execution::ProcessHub,
+    plan_hub: orchestration::PlanHub,
 }
 
 #[derive(Serialize)]
@@ -89,7 +91,7 @@ async fn data_request(
         if matches!(
             &request,
             database::models::DataRequest::RestoreBackup { .. }
-        ) && state.process_hub.active()? > 0
+        ) && (state.process_hub.active()? > 0 || state.plan_hub.active())
         {
             return Err("EXEC_ACTIVE: 请先停止运行中的进程再恢复数据库。".into());
         }
@@ -117,6 +119,7 @@ pub fn run() {
             started_at: chrono::Utc::now().to_rfc3339(),
             model_gate: model_runtime::RuntimeGate::default(),
             process_hub: execution::ProcessHub::default(),
+            plan_hub: orchestration::PlanHub::default(),
         })
         .invoke_handler(tauri::generate_handler![
             runtime_info,
@@ -127,7 +130,8 @@ pub fn run() {
             model_request,
             model_call,
             cancel_model_call,
-            execution_request
+            execution_request,
+            plan_request
         ])
         .build(tauri::generate_context!())
         .expect("NEXUS desktop runtime could not start")
@@ -137,8 +141,32 @@ pub fn run() {
                 tauri::RunEvent::Exit | tauri::RunEvent::ExitRequested { .. }
             ) {
                 app.state::<AppState>().process_hub.shutdown();
+                let _ = app.state::<AppState>().plan_hub.cancel();
             }
         });
+}
+
+#[tauri::command]
+async fn plan_request(
+    app: tauri::AppHandle,
+    request: orchestration::types::PlanRequest,
+) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        with_database(&app, &state, |_| Ok(()))?;
+        let emitter = app.clone();
+        state.plan_hub.request(
+            state.database.clone(),
+            state.process_hub.clone(),
+            state.model_gate.clone(),
+            request,
+            Arc::new(move |event| {
+                let _ = emitter.emit("nexus-runtime", event);
+            }),
+        )
+    })
+    .await
+    .map_err(|_| "PLAN_WORKER".to_owned())?
 }
 
 #[tauri::command]

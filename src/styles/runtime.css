@@ -46,3 +46,45 @@
 .form-full {
   grid-column: 1 / -1;
 }
+.plan-panel {
+  margin-top: 24px;
+}
+.plan-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) minmax(300px, 1.5fr);
+  gap: 20px;
+}
+.plan-graph {
+  height: 300px;
+  min-width: 0;
+  background: var(--surface);
+}
+.plan-step-editor {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 12px 0;
+}
+.dependency-options {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.dependency-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.dependency-options input {
+  width: auto;
+}
+.plan-output {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 360px;
+  overflow: auto;
+  padding: 14px;
+  font: inherit;
+  background: var(--canvas);
+}

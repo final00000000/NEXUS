@@ -1,5 +1,50 @@
 /** UI copy only. User-entered content is never passed through this catalog. */
 const bilingual = `
+可执行工作流|Executable workflows
+协作计划|Collaboration plans
+按依赖顺序调度，真实结果传递给下游；失败阻断依赖步骤。|Runs in dependency order, passing real results downstream; failures block dependent steps.
+新建执行计划|New execution plan
+执行计划|Run plan
+还没有执行计划。先拆解步骤，再分配 Agent 或模型。|No plans yet. Break down the work and assign agents or models.
+操作|Actions
+查看结果|View results
+取消执行|Cancel execution
+编辑执行计划|Edit execution plan
+计划名称|Plan name
+由模型建议拆解（可能计费）|Suggest steps with a model (may incur charges)
+任务目标|Task objective
+规划模型|Planning model
+选择模型|Choose a model
+生成可编辑步骤|Generate editable steps
+模型只建议拆解，不自动分配或执行；保存前请检查每一步。|The model only suggests steps. Review assignments and inputs before saving or running.
+步骤 {0}|Step {0}
+步骤名称|Step name
+选择 Agent|Choose an agent
+工具|Tool
+文本处理|Text processing
+上游结果包含的文本|Text required in upstream results
+步骤输入|Step input
+依赖步骤|Dependencies
+移除步骤|Remove step
+添加步骤|Add step
+保存计划|Save plan
+执行结果|Execution results
+删除执行计划|Delete execution plan
+执行历史保留，计划删除后无法再次启动。|Run history is retained. Deleted plans cannot be started again.
+确认删除|Confirm deletion
+pending|Pending
+skipped|Skipped
+PLAN_INPUT|Check the plan name, steps and input lengths.
+PLAN_CYCLE|The dependency graph contains a cycle.
+PLAN_DEPENDENCY|A dependency is missing or references the same step.
+PLAN_DUPLICATE|Step identifiers must be unique.
+PLAN_ASSIGNMENT|Assign an agent or model to each step.
+PLAN_TOOL|This tool is not supported.
+PLAN_CONFLICT|The plan changed. Reload it before saving or running.
+PLAN_BUSY|Another plan is running. Wait or cancel it first.
+PLAN_IDLE|No plan is running.
+PLAN_SUGGESTION|The model returned an invalid plan. Edit steps manually or try again.
+PLAN_DEPENDENCY_FAILED|An upstream step failed or its condition was not met.
 已支持 Codex CLI、Gemini CLI 进程、实时输出和终止。登录由本机 CLI 管理，执行前需选择任务和工作目录。|Codex/Gemini CLI processes support live output and cancellation. The local CLI manages login. Choose a task and working directory before execution.
 打开终端工作台创建真实任务。|Open Terminal to create a real task.
 配置持久保存；运行状态来自当前执行记录|Configuration persists; runtime status comes from active executions.
@@ -585,6 +630,19 @@ export const en: Record<string, string> = Object.fromEntries(
     }),
 )
 export const zh: Record<string, string> = {
+  pending: '等待执行',
+  skipped: '已跳过',
+  PLAN_INPUT: '请检查计划名称、步骤和输入长度。',
+  PLAN_CYCLE: '依赖关系存在循环，请调整连接。',
+  PLAN_DEPENDENCY: '依赖步骤不存在或指向自身。',
+  PLAN_DUPLICATE: '步骤标识不能重复。',
+  PLAN_ASSIGNMENT: '请为步骤指定 Agent 或模型。',
+  PLAN_TOOL: '不支持此工具。',
+  PLAN_CONFLICT: '计划已经变更，请刷新后重试。',
+  PLAN_BUSY: '已有执行计划正在运行，请等待或取消。',
+  PLAN_IDLE: '当前没有运行中的计划。',
+  PLAN_SUGGESTION: '模型返回的步骤格式无效，可手动编辑或重试。',
+  PLAN_DEPENDENCY_FAILED: '上游步骤失败或条件未满足。',
   running: '运行中',
   success: '已成功',
   failed: '已失败',

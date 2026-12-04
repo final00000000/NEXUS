@@ -3,6 +3,7 @@ mod execution;
 mod migrations;
 mod model_runtime;
 pub mod models;
+mod orchestration;
 mod recovery;
 pub mod repositories;
 #[cfg(test)]
@@ -126,6 +127,7 @@ impl Database {
         migrations::migrate(&mut conn)?;
         model_runtime::ModelRuntimeRepository::interrupted(&conn)?;
         execution::ExecutionRepository::interrupted(&conn)?;
+        orchestration::PlanRepository::interrupted(&conn)?;
         conn.pragma_update(None, "journal_mode", "WAL")
             .map_err(db_error)?;
         conn.pragma_update(None, "synchronous", "FULL")
@@ -225,6 +227,7 @@ impl Database {
                 self.warning = None;
                 model_runtime::ModelRuntimeRepository::interrupted(&self.conn)?;
                 execution::ExecutionRepository::interrupted(&self.conn)?;
+                orchestration::PlanRepository::interrupted(&self.conn)?;
                 Ok(json!({"restored":true}))
             }
             DataRequest::CheckIntegrity => {

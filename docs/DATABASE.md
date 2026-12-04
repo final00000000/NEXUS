@@ -72,3 +72,7 @@ Phase 3 已接入 Windows Credential Manager。普通会话/草稿不是密钥�
 `ModelRuntimeRepository` 集中模型能力与调用 SQL，Database 服务实现凭据绑定、准备调用与完成事务。完成调用时 model_calls 与 token_usage 同一 IMMEDIATE 事务提交。启动或恢复将残留 running 标为 interrupted；不会自动重发。调用期间 RuntimeGate 阻止恢复及模型配置变更；普通数据库读取不会等待整个网络请求。
 
 备份/恢复覆盖新表和当前模型选择；安全凭据不复制进备份。v1/v2→v3 升级与恢复沿用原有完整性、SHA-256、结构验证和保护备份流程。
+
+## Phase 5
+
+当前迁移版本 5。005_collaboration.sql 新增 execution_plans（版本化节点定义）、plan_runs（运行快照、kind、状态、汇总）和 plan_steps（依赖步骤结果与进程引用）。删除计划保留执行历史；重启将未完成步骤和计划标为 interrupted。

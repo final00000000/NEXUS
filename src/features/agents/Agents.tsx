@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { demoAgents } from '../../data/demo'
 import { AgentManager } from './AgentManager'
+import { PlanPanel } from './PlanPanel'
 import { useData } from '../../stores/dataStore'
 import { useWorkspace } from '../../stores/workspaceStore'
 import {
@@ -110,45 +111,48 @@ export default function Agents() {
           />
         </section>
       )}
-      <div className="two-columns section-space">
-        <section className="panel">
-          <SectionHeading
-            title={t('协作关系')}
-            subtitle={t('清晰的分工，连贯的上下文')}
-            action={<GitBranch size={17} className="muted" />}
-          />
-          <div className="collaboration-diagram">
-            <div className="diagram-root">
-              <img src="/nexus.svg" alt="" />
-              <span>
-                NEXUS Orchestrator<small>{demo ? t('示例架构') : t('待 Phase 5 接入')}</small>
-              </span>
+      {!demo && <PlanPanel />}
+      {demo && (
+        <div className="two-columns section-space">
+          <section className="panel">
+            <SectionHeading
+              title={t('协作关系')}
+              subtitle={t('清晰的分工，连贯的上下文')}
+              action={<GitBranch size={17} className="muted" />}
+            />
+            <div className="collaboration-diagram">
+              <div className="diagram-root">
+                <img src="/nexus.svg" alt="" />
+                <span>
+                  NEXUS Orchestrator<small>{demo ? t('示例架构') : t('待 Phase 5 接入')}</small>
+                </span>
+              </div>
+              <div className="diagram-connectors" />
+              <div className="diagram-children">
+                {['Code', 'Research', 'Knowledge'].map((name) => (
+                  <div key={name}>
+                    <Bot size={17} />
+                    <span>{name}</span>
+                  </div>
+                ))}
+              </div>
             </div>
-            <div className="diagram-connectors" />
-            <div className="diagram-children">
-              {['Code', 'Research', 'Knowledge'].map((name) => (
-                <div key={name}>
-                  <Bot size={17} />
-                  <span>{name}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-        <section className="panel">
-          <SectionHeading
-            title={t('执行历史')}
-            subtitle={t('真实执行产生后，结果将在这里汇总')}
-            action={<History size={17} className="muted" />}
-          />
-          <EmptyState
-            compact
-            icon={History}
-            title={t('还没有执行记录')}
-            description={t('尚未启动任何 Agent 进程。')}
-          />
-        </section>
-      </div>
+          </section>
+          <section className="panel">
+            <SectionHeading
+              title={t('执行历史')}
+              subtitle={t('真实执行产生后，结果将在这里汇总')}
+              action={<History size={17} className="muted" />}
+            />
+            <EmptyState
+              compact
+              icon={History}
+              title={t('还没有执行记录')}
+              description={t('尚未启动任何 Agent 进程。')}
+            />
+          </section>
+        </div>
+      )}
       <Modal
         open={info}
         onClose={() => setInfo(false)}

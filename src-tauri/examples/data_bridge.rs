@@ -15,12 +15,30 @@ fn main() {
     let shared: nexus_lib::execution::SharedDatabase =
         std::sync::Arc::new(std::sync::Mutex::new(None));
     let hub = nexus_lib::execution::ProcessHub::default();
+    let plans = nexus_lib::orchestration::PlanHub::default();
+    let model_gate = nexus_lib::model_runtime::RuntimeGate::default();
     for line in io::stdin().lock().lines() {
         let Ok(line) = line else { break };
         let result = (|| -> Result<Value, String> {
             let command: Value = serde_json::from_str(&line).map_err(|_| "invalid test command")?;
             let name = command["command"].as_str().ok_or("missing command")?;
             let args = &command["args"];
+            if name == "plan_request" {
+                {
+                    let mut guard = shared.lock().map_err(|_| "test DB lock")?;
+                    if guard.is_none() {
+                        *guard = Some(Database::open(&root)?);
+                    }
+                }
+                return plans.request(
+                    shared.clone(),
+                    hub.clone(),
+                    model_gate.clone(),
+                    serde_json::from_value(args["request"].clone())
+                        .map_err(|_| "invalid plan request")?,
+                    std::sync::Arc::new(|_| {}),
+                );
+            }
             if name == "execution_request" {
                 {
                     let mut guard = shared.lock().map_err(|_| "test DB lock")?;
@@ -134,4 +152,5 @@ fn main() {
         io::stdout().flush().expect("flush bridge output");
     }
     hub.shutdown();
+    let _ = plans.cancel();
 }

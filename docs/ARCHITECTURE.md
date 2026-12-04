@@ -83,3 +83,7 @@ OpenAI 使用 Chat Completions；自定义兼容服务采用同协议，分别�
 Terminal / executionStore → executionService → executionRepository → execution_request → ProcessHub / Database。PowerShell 交互使用 ConPTY/xterm，一次性命令和只读 CLI 使用标准管道。真实执行状态保存在 task_runs，分页输出保存在 run_logs；不改写任务草稿的生命周期。进程控制锁覆盖开始与恢复校验，Windows Job Object 管理子进程树，退出结束进程、重启标记中断。详见 PHASE4_IMPLEMENTATION.md。
 
 已知容量限制及后续工作见 TECH_DEBT.md。
+
+## Phase 5 协作服务
+
+Agent Center / PlanPanel → planService → planRepository → plan_request → PlanHub → PlanRepository。节点依赖、执行快照、步骤结果与汇总持久保存；进程和模型复用已有服务。详见 PHASE5_IMPLEMENTATION.md。
