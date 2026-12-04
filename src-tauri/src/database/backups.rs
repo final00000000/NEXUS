@@ -177,6 +177,7 @@ pub(super) fn restore_checked(
     let mut staging = Connection::open_in_memory().map_err(db_error)?;
     copy(&source, &mut staging)?;
     migrations::migrate(&mut staging)?;
+    super::automation::ScheduleRepository::pause_restored(&staging)?;
     integrity(&staging)?;
     let revision: i64 = conn
         .query_row(

@@ -2,12 +2,13 @@ use super::{db_error, Result};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 use sha2::{Digest, Sha256};
 
-pub const VERSION: i64 = 5;
+pub const VERSION: i64 = 6;
 const V1: &str = include_str!("../../migrations/001_core.sql");
 const V2: &str = include_str!("../../migrations/002_indexes.sql");
 const V3: &str = include_str!("../../migrations/003_model_runtime.sql");
 const V4: &str = include_str!("../../migrations/004_execution.sql");
 const V5: &str = include_str!("../../migrations/005_collaboration.sql");
+const V6: &str = include_str!("../../migrations/006_memory_automation.sql");
 pub fn verify(conn: &Connection) -> Result<i64> {
     let version: i64 = conn
         .pragma_query_value(None, "user_version", |r| r.get(0))
@@ -21,7 +22,7 @@ pub fn verify(conn: &Connection) -> Result<i64> {
             return Err("SCHEMA_UNKNOWN: 未识别的数据库，不会初始化覆盖。".into());
         }
     }
-    for (index, sql) in [V1, V2, V3, V4, V5]
+    for (index, sql) in [V1, V2, V3, V4, V5, V6]
         .iter()
         .enumerate()
         .take(version as usize)
@@ -40,7 +41,7 @@ pub fn verify(conn: &Connection) -> Result<i64> {
     }
     if version > 0 {
         let reference = Connection::open_in_memory().map_err(db_error)?;
-        for sql in [V1, V2, V3, V4, V5].iter().take(version as usize) {
+        for sql in [V1, V2, V3, V4, V5, V6].iter().take(version as usize) {
             reference.execute_batch(sql).map_err(db_error)?;
         }
         if schema(conn)? != schema(&reference)? {
@@ -61,7 +62,7 @@ fn checksum(sql: &str) -> String {
 }
 pub fn migrate(conn: &mut Connection) -> Result<()> {
     let version = verify(conn)?;
-    for (index, sql) in [V1, V2, V3, V4, V5]
+    for (index, sql) in [V1, V2, V3, V4, V5, V6]
         .iter()
         .enumerate()
         .skip(version as usize)

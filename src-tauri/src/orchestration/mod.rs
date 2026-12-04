@@ -260,6 +260,39 @@ async fn execute_step(
             context.to_lowercase().contains(&node.prompt.to_lowercase()),
         )),
         "tool" if node.tool == "text" => Ok((prompt, true)),
+        "tool" if node.tool == "memory.search" => {
+            let found = with_db(db, |d| d.memory_search(&node.prompt, None, 0))?;
+            let text = found["items"]
+                .as_array()
+                .ok_or("MEMORY_DATA")?
+                .iter()
+                .take(10)
+                .map(|item| {
+                    format!(
+                        "{}\n{}",
+                        item["title"].as_str().unwrap_or_default(),
+                        item["content"].as_str().unwrap_or_default()
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n\n");
+            Ok((text.chars().take(16000).collect(), true))
+        }
+        "tool" if node.tool == "memory.save" => {
+            let input = crate::knowledge::MemoryInput {
+                id: None,
+                version: None,
+                title: node.title.clone(),
+                kind: "memory".into(),
+                content: prompt,
+                tags: vec![],
+                links: vec![],
+            };
+            let id = with_db(db, |d| {
+                d.memory_save(input, Some(&format!("plan:{run}:{}", node.id)))
+            })?;
+            Ok((format!("memory:{id}"), true))
+        }
         "tool" => Err("PLAN_TOOL".into()),
         "model" => generate(
             db,

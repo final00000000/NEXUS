@@ -6,6 +6,7 @@ import type { Plan, PlanInput, PlanOverview, PlanRun, PlanStep, StepSpec } from 
 import { useI18n } from '../../i18n'
 import { planService } from '../../services/planService'
 import { modelService } from '../../services/modelService'
+import { memoryService } from '../../services/memoryService'
 import { desktop } from '../../services/platform'
 import { useWorkspace } from '../../stores/workspaceStore'
 import { useData } from '../../stores/dataStore'
@@ -33,6 +34,7 @@ export function PlanPanel({
 }) {
   const t = useI18n()
   const demo = useWorkspace((s) => s.demo)
+  const notify = useWorkspace((s) => s.notify)
   const theme = useWorkspace((s) => s.snapshot.preferences.theme)
   const data = useData((s) => s.overview)
   const [overview, setOverview] = useState<PlanOverview>({ plans: [], runs: [] })
@@ -45,6 +47,30 @@ export function PlanPanel({
   const [busy, setBusy] = useState(false)
   const [plannerModel, setPlannerModel] = useState('')
   const [objective, setObjective] = useState('')
+  const runId = run?.id
+  useEffect(() => {
+    if (!runId) return
+    let disposed = false
+    let reading = false
+    const poll = async () => {
+      if (reading) return
+      reading = true
+      try {
+        const value = await planService.steps(runId)
+        if (!disposed) setSteps(value)
+      } catch (e) {
+        if (!disposed) setError(String(e))
+      } finally {
+        reading = false
+      }
+    }
+    void poll()
+    const timer = setInterval(() => void poll(), 1500)
+    return () => {
+      disposed = true
+      clearInterval(timer)
+    }
+  }, [runId])
   const refresh = useCallback(async () => {
     if (desktop) setOverview(await planService.overview())
   }, [])
@@ -83,7 +109,7 @@ export function PlanPanel({
     }
   }
   const plans = overview.plans.filter((p) => p.kind === kind)
-  const graph = selected ?? plans[0]
+  const graph = plans.find((p) => p.id === selected?.id) ?? plans[0]
   function update(index: number, patch: Partial<StepSpec>) {
     setForm((f) =>
       f ? { ...f, nodes: f.nodes.map((n, i) => (i === index ? { ...n, ...patch } : n)) } : f,
@@ -147,7 +173,7 @@ export function PlanPanel({
             }}
           >
             <Plus size={15} />
-            {t('新建执行计划')}
+            {kind === 'workflow' && initial ? t('从画布配置执行计划') : t('新建执行计划')}
           </Button>
         }
       />
@@ -386,6 +412,8 @@ export function PlanPanel({
                           onChange={(e) => update(i, { tool: e.target.value })}
                         >
                           <option value="text">{t('文本处理')}</option>
+                          <option value="memory.search">{t('检索长期记忆')}</option>
+                          <option value="memory.save">{t('保存长期记忆')}</option>
                         </select>
                       </label>
                     )}
@@ -481,6 +509,21 @@ export function PlanPanel({
               </summary>
               {s.error && <p className="form-error">{t(s.error)}</p>}
               <pre className="plan-output">{s.output || '—'}</pre>
+              {s.status === 'success' && s.output && (
+                <Button
+                  disabled={busy || demo}
+                  onClick={() =>
+                    void action(async () => {
+                      if (run) {
+                        await memoryService.saveResult(run.id, s.nodeId, s.title)
+                        notify(t('记忆已保存'))
+                      }
+                    })
+                  }
+                >
+                  {t('保存到长期记忆')}
+                </Button>
+              )}
             </details>
           ))}
         </div>

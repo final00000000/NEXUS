@@ -4,6 +4,7 @@ import { BookOpen, BrainCircuit, FileText, Network, Search, Sparkles } from 'luc
 import { useWorkspace } from '../../stores/workspaceStore'
 import { demoMemories } from '../../data/demo'
 import { Conversations } from './Conversations'
+import { MemoryLibrary } from './MemoryLibrary'
 import { useData } from '../../stores/dataStore'
 import { Badge, Button, EmptyState, Modal, PageHeader, PhaseNotice } from '../../components/ui'
 export default function Memory() {
@@ -30,7 +31,7 @@ export default function Memory() {
         actions={<Badge>{t('本地知识空间')}</Badge>}
       />
       <PhaseNotice phase={6}>
-        {t('记忆检索、知识关联、编辑与删除将在 Phase 6 实现。当前示例为只读内容。')}
+        {t('记忆和知识保存在本机，可搜索、编辑并关联人物与事件。')}
       </PhaseNotice>
       <div className="memory-layout">
         <aside className="memory-nav">
@@ -48,15 +49,17 @@ export default function Memory() {
             >
               <item.icon size={17} />
               <span>{t(item.name)}</span>
-              <small>
-                {demo
-                  ? item.name === '全部记忆'
-                    ? 3
-                    : 1
-                  : ['全部记忆', '对话记录'].includes(item.name)
-                    ? conversationCount
-                    : 0}
-              </small>
+              {(demo || item.name === '对话记录') && (
+                <small>
+                  {demo
+                    ? item.name === '全部记忆'
+                      ? 3
+                      : 1
+                    : ['全部记忆', '对话记录'].includes(item.name)
+                      ? conversationCount
+                      : 0}
+                </small>
+              )}
             </button>
           ))}
           <div className="memory-aside-note">
@@ -70,7 +73,7 @@ export default function Memory() {
         </aside>
         <section className="memory-main">
           <div className="section-toolbar">
-            <h2>{category}</h2>
+            <h2>{t(category)}</h2>
             <div className="search-field">
               <Search size={16} />
               <input
@@ -78,11 +81,15 @@ export default function Memory() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t('搜索记忆、标签与内容…')}
                 aria-label={t('搜索记忆')}
+                maxLength={200}
               />
             </div>
           </div>
-          {!demo && [t('全部记忆'), t('对话记录')].includes(category) ? (
-            <Conversations query={query} />
+          {!demo ? (
+            <>
+              {category !== '对话记录' && <MemoryLibrary query={query} category={category} />}{' '}
+              {['全部记忆', '对话记录'].includes(category) && <Conversations query={query} />}
+            </>
           ) : records.length ? (
             <div className="memory-records">
               {records.map((record) => (

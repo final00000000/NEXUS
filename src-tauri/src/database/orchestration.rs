@@ -42,6 +42,7 @@ impl Database {
         Ok(json!({"plans":PlanRepository::plans(&self.conn)?,"runs":runs}))
     }
     pub fn plan(&self, id: &str, version: i64) -> Result<Plan> {
+        self.ensure_usable()?;
         PlanRepository::plans(&self.conn)?
             .into_iter()
             .find(|p| p.id == id && p.version == version)
@@ -55,14 +56,24 @@ impl Database {
             .clone()
             .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
         let stamp = now();
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(db_error)?;
         if input.id.is_some() {
-            let count=self.conn.execute("UPDATE execution_plans SET name=?2,kind=?3,nodes_json=?4,version=version+1,updated_at=?5 WHERE id=?1 AND version=?6",params![id,input.name,input.kind,serde_json::to_string(&input.nodes).map_err(|_|"PLAN_DATA")?,stamp,input.version]).map_err(db_error)?;
+            let count=tx.execute("UPDATE execution_plans SET name=?2,kind=?3,nodes_json=?4,version=version+1,updated_at=?5 WHERE id=?1 AND version=?6",params![id,input.name,input.kind,serde_json::to_string(&input.nodes).map_err(|_|"PLAN_DATA")?,stamp,input.version]).map_err(db_error)?;
             if count != 1 {
                 return Err("PLAN_CONFLICT".into());
             }
+            tx.execute(
+                "UPDATE schedules SET enabled=0,version=version+1,updated_at=?2 WHERE plan_id=?1",
+                params![id, stamp],
+            )
+            .map_err(db_error)?;
         } else {
-            self.conn.execute("INSERT INTO execution_plans(id,name,kind,nodes_json,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?5)",params![id,input.name,input.kind,serde_json::to_string(&input.nodes).map_err(|_|"PLAN_DATA")?,stamp]).map_err(db_error)?;
+            tx.execute("INSERT INTO execution_plans(id,name,kind,nodes_json,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?5)",params![id,input.name,input.kind,serde_json::to_string(&input.nodes).map_err(|_|"PLAN_DATA")?,stamp]).map_err(db_error)?;
         }
+        tx.commit().map_err(db_error)?;
         self.auto_backup();
         Ok(id)
     }

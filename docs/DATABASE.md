@@ -76,3 +76,7 @@ Phase 3 已接入 Windows Credential Manager。普通会话/草稿不是密钥�
 ## Phase 5
 
 当前迁移版本 5。005_collaboration.sql 新增 execution_plans（版本化节点定义）、plan_runs（运行快照、kind、状态、汇总）和 plan_steps（依赖步骤结果与进程引用）。删除计划保留执行历史；重启将未完成步骤和计划标为 interrupted。
+
+## Phase 6
+
+当前迁移版本 6。006_memory_automation.sql 新增 memories、memory_links、schedules、schedule_runs。记忆更新和关联同事务提交，删除级联关联。定时项引用计划版本，领取与推进 next_run_at 原子提交；恢复在 staging 数据库暂停定时项后再执行 Backup API 替换。

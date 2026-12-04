@@ -88,3 +88,46 @@
   font: inherit;
   background: var(--canvas);
 }
+.memory-library {
+  margin-bottom: 28px;
+}
+.memory-record > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.memory-record small,
+.record-secondary {
+  color: var(--secondary);
+  font-size: 12px;
+}
+.record-secondary {
+  display: block;
+  margin-top: 6px;
+}
+.memory-link-editor {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+.schedule-consent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.schedule-consent input {
+  width: auto;
+}
+.schedule-history {
+  margin-top: 18px;
+}
+.schedule-panel {
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+.plan-panel details summary {
+  cursor: pointer;
+  padding: 10px 0;
+}

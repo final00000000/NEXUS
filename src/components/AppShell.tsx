@@ -230,7 +230,7 @@ export function AppShell({ children, onSearch }: { children: ReactNode; onSearch
             </span>
             <span>
               {t('本地工作区')}
-              <i /> {t('第 3 阶段')}
+              <i /> {t('第 {0} 阶段', [6])}
             </span>
           </footer>
         </main>

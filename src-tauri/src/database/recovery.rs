@@ -14,6 +14,7 @@ pub fn restore(root: &Path, id: &str, confirmation: &str) -> Result<()> {
     let mut target = Connection::open(&staged).map_err(db_error)?;
     backups::copy(&source, &mut target)?;
     migrations::migrate(&mut target)?;
+    super::automation::ScheduleRepository::pause_restored(&target)?;
     integrity(&target)?;
     super::workspace::load(&target)?;
     drop(target);

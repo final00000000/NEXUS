@@ -1,5 +1,7 @@
+pub mod automation;
 pub mod database;
 pub mod execution;
+pub mod knowledge;
 pub mod model_runtime;
 pub mod orchestration;
 mod storage;
@@ -14,6 +16,7 @@ struct AppState {
     model_gate: model_runtime::RuntimeGate,
     process_hub: execution::ProcessHub,
     plan_hub: orchestration::PlanHub,
+    scheduler: automation::Scheduler,
 }
 
 #[derive(Serialize)]
@@ -120,6 +123,21 @@ pub fn run() {
             model_gate: model_runtime::RuntimeGate::default(),
             process_hub: execution::ProcessHub::default(),
             plan_hub: orchestration::PlanHub::default(),
+            scheduler: automation::Scheduler::default(),
+        })
+        .setup(|app| {
+            let state = app.state::<AppState>();
+            let emitter = app.handle().clone();
+            state.scheduler.start(
+                state.database.clone(),
+                state.process_hub.clone(),
+                state.plan_hub.clone(),
+                state.model_gate.clone(),
+                Arc::new(move |event| {
+                    let _ = emitter.emit("nexus-runtime", event);
+                }),
+            );
+            Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             runtime_info,
@@ -131,7 +149,9 @@ pub fn run() {
             model_call,
             cancel_model_call,
             execution_request,
-            plan_request
+            plan_request,
+            memory_request,
+            schedule_request
         ])
         .build(tauri::generate_context!())
         .expect("NEXUS desktop runtime could not start")
@@ -140,10 +160,45 @@ pub fn run() {
                 event,
                 tauri::RunEvent::Exit | tauri::RunEvent::ExitRequested { .. }
             ) {
+                app.state::<AppState>().scheduler.stop();
                 app.state::<AppState>().process_hub.shutdown();
                 let _ = app.state::<AppState>().plan_hub.cancel();
             }
         });
+}
+
+#[tauri::command]
+async fn memory_request(
+    app: tauri::AppHandle,
+    request: knowledge::MemoryRequest,
+) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        with_database(&app, &app.state::<AppState>(), |db| {
+            db.memory_request(request)
+        })
+    })
+    .await
+    .map_err(|_| "MEMORY_WORKER".to_owned())?
+}
+#[tauri::command]
+async fn schedule_request(
+    app: tauri::AppHandle,
+    request: automation::types::ScheduleRequest,
+) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let _control = state.process_hub.guard()?;
+        let mut value = with_database(&app, &state, |db| db.schedule_request(request))?;
+        if let Some(object) = value.as_object_mut() {
+            object.insert(
+                "error".into(),
+                serde_json::json!(*state.scheduler.error.lock().map_err(|_| "SCHEDULE_LOCK")?),
+            );
+        }
+        Ok(value)
+    })
+    .await
+    .map_err(|_| "SCHEDULE_WORKER".to_owned())?
 }
 
 #[tauri::command]

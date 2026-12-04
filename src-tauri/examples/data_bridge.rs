@@ -17,6 +17,14 @@ fn main() {
     let hub = nexus_lib::execution::ProcessHub::default();
     let plans = nexus_lib::orchestration::PlanHub::default();
     let model_gate = nexus_lib::model_runtime::RuntimeGate::default();
+    let scheduler = nexus_lib::automation::Scheduler::default();
+    scheduler.start(
+        shared.clone(),
+        hub.clone(),
+        plans.clone(),
+        model_gate.clone(),
+        std::sync::Arc::new(|_| {}),
+    );
     for line in io::stdin().lock().lines() {
         let Ok(line) = line else { break };
         let result = (|| -> Result<Value, String> {
@@ -53,9 +61,10 @@ fn main() {
                     std::sync::Arc::new(|_| {}),
                 );
             }
+            let _control = hub.guard()?;
             let mut db = shared.lock().map_err(|_| "test DB lock")?;
             if name == "close_database" {
-                if hub.active()? > 0 {
+                if hub.active()? > 0 || plans.active() {
                     return Err("EXEC_ACTIVE".into());
                 }
                 *db = None;
@@ -102,6 +111,14 @@ fn main() {
             }
             let database = db.as_mut().ok_or("missing database")?;
             match name {
+                "memory_request" => database.memory_request(
+                    serde_json::from_value(args["request"].clone())
+                        .map_err(|_| "invalid memory request")?,
+                ),
+                "schedule_request" => database.schedule_request(
+                    serde_json::from_value(args["request"].clone())
+                        .map_err(|_| "invalid schedule request")?,
+                ),
                 "model_request" => database.model_request(
                     serde_json::from_value(args["request"].clone())
                         .map_err(|_| "invalid model request")?,
@@ -137,10 +154,16 @@ fn main() {
                     database.save_workspace(args["snapshot"].clone())?;
                     Ok(Value::Null)
                 }
-                "data_request" => database.request(
-                    serde_json::from_value(args["request"].clone())
-                        .map_err(|_| "invalid typed request")?,
-                ),
+                "data_request" => {
+                    let request: DataRequest = serde_json::from_value(args["request"].clone())
+                        .map_err(|_| "invalid typed request")?;
+                    if matches!(request, DataRequest::RestoreBackup { .. })
+                        && (hub.active()? > 0 || plans.active())
+                    {
+                        return Err("EXEC_ACTIVE".into());
+                    }
+                    database.request(request)
+                }
                 _ => Err("unsupported test command".into()),
             }
         })();
@@ -152,5 +175,6 @@ fn main() {
         io::stdout().flush().expect("flush bridge output");
     }
     hub.shutdown();
+    scheduler.stop();
     let _ = plans.cancel();
 }

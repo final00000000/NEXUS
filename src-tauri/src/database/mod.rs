@@ -1,5 +1,7 @@
+mod automation;
 mod backups;
 mod execution;
+mod knowledge;
 mod migrations;
 mod model_runtime;
 pub mod models;
@@ -128,6 +130,7 @@ impl Database {
         model_runtime::ModelRuntimeRepository::interrupted(&conn)?;
         execution::ExecutionRepository::interrupted(&conn)?;
         orchestration::PlanRepository::interrupted(&conn)?;
+        automation::ScheduleRepository::interrupted(&conn)?;
         conn.pragma_update(None, "journal_mode", "WAL")
             .map_err(db_error)?;
         conn.pragma_update(None, "synchronous", "FULL")

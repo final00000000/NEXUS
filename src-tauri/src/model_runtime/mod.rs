@@ -124,6 +124,9 @@ impl Drop for Lease {
     }
 }
 impl RuntimeGate {
+    pub fn is_active(&self) -> bool {
+        self.busy.load(Ordering::Acquire)
+    }
     pub fn acquire(&self) -> Result<Lease> {
         self.busy
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)

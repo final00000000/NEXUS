@@ -87,3 +87,7 @@ Terminal / executionStore → executionService → executionRepository → execu
 ## Phase 5 协作服务
 
 Agent Center / PlanPanel → planService → planRepository → plan_request → PlanHub → PlanRepository。节点依赖、执行快照、步骤结果与汇总持久保存；进程和模型复用已有服务。详见 PHASE5_IMPLEMENTATION.md。
+
+## Phase 6 记忆与调度服务
+
+MemoryLibrary/SchedulePanel → 独立 Service → typed Repository → memory_request/schedule_request → Rust Repository。Scheduler 在应用存活期间检查到期项，复用 PlanHub 与 ProcessHub 控制门闩；数据库恢复前暂停定时项。详见 PHASE6_IMPLEMENTATION.md。

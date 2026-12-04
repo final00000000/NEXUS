@@ -1,5 +1,80 @@
 /** UI copy only. User-entered content is never passed through this catalog. */
 const bilingual = `
+重试|Retry
+加载中…|Loading…
+人物|People
+事件|Events
+共 {0} 条记忆|{0} memories
+关联分类|Relationship category
+新增记忆|New memory
+保存重要信息、知识、人物和事件，并建立可检索的关联。|Save useful information, knowledge, people and events with searchable relationships.
+知识关联|Knowledge relationships
+暂无关联|No relationships yet
+来源：执行结果|Source: execution result
+编辑记忆|Edit memory
+记忆标题|Memory title
+记忆分类|Memory category
+记忆内容|Memory content
+标签（逗号分隔）|Tags (comma separated)
+搜索关联目标|Search relationship targets
+添加关联目标|Add a relationship target
+选择记忆条目|Choose a memory
+已关联条目|Linked memory
+关系名称 {0}|Relationship name {0}
+相关|Related
+移除|Remove
+保存记忆|Save memory
+记忆已保存|Memory saved
+删除记忆|Delete memory
+条目及其关联将删除，已保存的会话不受影响。|The memory and its relationships will be removed. Saved conversations are unaffected.
+上一页|Previous page
+下一页|Next page
+记忆和知识保存在本机，可搜索、编辑并关联人物与事件。|Memories and knowledge are stored locally, searchable, editable and linked to people and events.
+检索长期记忆|Search long-term memory
+保存长期记忆|Save long-term memory
+保存到长期记忆|Save to long-term memory
+从画布配置执行计划|Configure a plan from the canvas
+在下方从画布生成执行计划，配置节点输入后保存并执行。|Create a plan from the canvas below, configure node inputs, then save and run.
+画布用于设计连接；生成的执行计划独立保存，编辑画布不会修改已保存的执行版本。|Use the canvas to design connections. Generated execution plans are saved separately; canvas edits do not change saved execution versions.
+定时自动化|Scheduled automation
+仅在应用运行时调度；关闭后不在后台执行。|Schedules run while the app is open. They do not run in the background after closing.
+新建定时任务|New schedule
+计划修改或数据库恢复后，相关定时项会暂停，请检查后重新启用。|Editing a plan or restoring the database pauses related schedules. Review them before enabling again.
+任务名称|Task name
+下次执行|Next run
+每 {0} 分钟|Every {0} minutes
+已启用|Enabled
+已暂停|Paused
+暂停|Pause
+尚无定时任务，先保存一个执行计划。|No schedules yet. Save an execution plan first.
+自动化执行记录|Automation history
+计划时间|Scheduled time
+编辑定时任务|Edit schedule
+关联执行计划|Linked execution plan
+选择执行计划|Choose an execution plan
+间隔（分钟）|Interval (minutes)
+错过执行时|When a run is missed
+跳过错过的周期|Skip missed cycles
+合并补执行一次|Catch up once
+保存后从当前时间重新计时。超过一个完整周期视为错过；运行忙时延后，不并发重复执行。|Saving restarts the interval. A full cycle overdue counts as missed. Busy runs are deferred without concurrent duplicates.
+启用自动执行（模型或 CLI 可能计费）|Enable automatic execution (models or CLIs may incur charges)
+保存定时任务|Save schedule
+删除定时任务|Delete schedule
+删除不会终止已启动的执行；可在执行历史中取消。|Deleting does not stop an active run. Cancel it in execution history.
+MEMORY_DESKTOP|Local memory requires the NEXUS desktop app.
+MEMORY_INPUT|Check the title, content, tags and relationship limits.
+MEMORY_LINK|A memory cannot link to itself.
+MEMORY_CONFLICT|This memory changed or was deleted. Refresh before editing.
+MEMORY_RESULT|Only successful, nonempty execution results can be saved.
+MEMORY_DATA|Stored memory data is invalid.
+MEMORY_WORKER|The memory operation failed. Please retry.
+SCHEDULE_INPUT|Check the schedule name, interval and missed-run policy.
+SCHEDULE_CONFLICT|This schedule changed. Refresh before editing.
+SCHEDULE_INTERRUPTED|The app stopped during dispatch or execution. This occurrence was not replayed.
+SCHEDULE_DATA|The saved schedule time is invalid.
+SCHEDULE_LOCK|The scheduler lock failed. Restart the app.
+SCHEDULE_WORKER|The schedule operation failed. Please retry.
+dispatching|Dispatching
 可执行工作流|Executable workflows
 协作计划|Collaboration plans
 按依赖顺序调度，真实结果传递给下游；失败阻断依赖步骤。|Runs in dependency order, passing real results downstream; failures block dependent steps.
@@ -630,6 +705,20 @@ export const en: Record<string, string> = Object.fromEntries(
     }),
 )
 export const zh: Record<string, string> = {
+  MEMORY_DESKTOP: '本地记忆需要 NEXUS 桌面版。',
+  MEMORY_INPUT: '请检查标题、正文、标签和关联数量。',
+  MEMORY_LINK: '记忆不能关联自身。',
+  MEMORY_CONFLICT: '该记忆已变更或删除，请刷新后编辑。',
+  MEMORY_RESULT: '只能保存已成功且非空的执行结果。',
+  MEMORY_DATA: '记忆数据格式异常。',
+  MEMORY_WORKER: '记忆操作失败，请重试。',
+  SCHEDULE_INPUT: '请检查名称、间隔和错过执行策略。',
+  SCHEDULE_CONFLICT: '定时任务已变更，请刷新后编辑。',
+  SCHEDULE_INTERRUPTED: '上次应用在调度或执行期间退出，该次任务未重发。',
+  SCHEDULE_DATA: '定时任务的时间数据无效。',
+  SCHEDULE_LOCK: '调度锁异常，请重启应用。',
+  SCHEDULE_WORKER: '定时任务操作失败，请重试。',
+  dispatching: '正在调度',
   pending: '等待执行',
   skipped: '已跳过',
   PLAN_INPUT: '请检查计划名称、步骤和输入长度。',

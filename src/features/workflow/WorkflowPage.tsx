@@ -16,6 +16,8 @@ import '@xyflow/react/dist/style.css'
 import { Bot, Braces, GitBranch, MousePointer2, Play, Save, Wrench } from 'lucide-react'
 import { useWorkspace } from '../../stores/workspaceStore'
 import type { FlowNode } from '../../domain/types'
+import { PlanPanel } from '../agents/PlanPanel'
+import { SchedulePanel } from './SchedulePanel'
 import { Badge, Button, PageHeader, PhaseNotice } from '../../components/ui'
 const kinds = [
   { type: 'agent', name: 'Agent 节点', icon: Bot, description: '分配智能体任务' },
@@ -27,7 +29,7 @@ type CanvasNode = Node<{ label: string; kind: FlowNode['type'] }>
 export default function WorkflowPage() {
   const t = useI18n()
 
-  const { snapshot, saveWorkflow, saving, notify, setWorkflowDirty } = useWorkspace()
+  const { snapshot, saveWorkflow, saving, notify, setWorkflowDirty, demo } = useWorkspace()
   const draft = snapshot.workflow
   const [name, setName] = useState(draft.name)
   const [dirty, setDirty] = useState(false)
@@ -109,7 +111,7 @@ export default function WorkflowPage() {
         actions={
           <>
             <Button
-              onClick={() => notify(t('工作流运行将在 Phase 6 接入。当前可编辑和保存画布草稿。'))}
+              onClick={() => notify(t('在下方从画布生成执行计划，配置节点输入后保存并执行。'))}
             >
               <Play size={14} />
               {t('运行说明')}
@@ -122,7 +124,7 @@ export default function WorkflowPage() {
         }
       />
       <PhaseNotice phase={6}>
-        {t('画布编辑与保存已可用；执行引擎尚未接入。离开页面前请保存草稿。')}
+        {t('画布用于设计连接；生成的执行计划独立保存，编辑画布不会修改已保存的执行版本。')}
       </PhaseNotice>
       <div className="workflow-editor">
         <aside className="node-palette">
@@ -197,6 +199,33 @@ export default function WorkflowPage() {
           </div>
         </div>
       </div>
+      {!demo && (
+        <>
+          <PlanPanel
+            kind="workflow"
+            initial={
+              nodes.length
+                ? {
+                    name: name.trim() || t('未命名工作流'),
+                    kind: 'workflow',
+                    nodes: nodes.map((n) => ({
+                      id: n.id,
+                      title: n.data.label,
+                      kind: n.data.kind,
+                      agentId: null,
+                      modelId: null,
+                      cwd: '',
+                      prompt: '',
+                      tool: 'text',
+                      dependsOn: edges.filter((e) => e.target === n.id).map((e) => e.source),
+                    })),
+                  }
+                : undefined
+            }
+          />
+          <SchedulePanel />
+        </>
+      )}
     </div>
   )
 }
