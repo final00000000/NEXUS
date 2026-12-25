@@ -4,6 +4,7 @@ import {
   Component,
   Suspense,
   lazy,
+  useCallback,
   useEffect,
   useState,
   type ErrorInfo,
@@ -11,8 +12,8 @@ import {
 } from 'react'
 import { MotionConfig } from 'framer-motion'
 import { useWorkspace } from '../stores/workspaceStore'
+import type { Task } from '../domain/types'
 import { AppShell, StartupError } from '../components/AppShell'
-import { CommandMenu } from '../components/CommandMenu'
 import { TaskDialog } from '../components/TaskDialog'
 import { Dashboard } from '../features/dashboard/Dashboard'
 import { Button, Modal } from '../components/ui'
@@ -48,13 +49,54 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
     return this.state.failed ? <RenderFailure /> : this.props.children
   }
 }
+function NavigationGuard() {
+  const t = useI18n()
+  const pendingPage = useWorkspace((s) => s.pendingPage)
+  const resolveNavigation = useWorkspace((s) => s.resolveNavigation)
+  return (
+    <Modal
+      open={!!pendingPage}
+      onClose={() => resolveNavigation(false)}
+      title={t('画布还有未保存的修改')}
+      subtitle={t('离开会丢弃本次修改。可以返回画布保存后再继续。')}
+    >
+      <div className="modal-footer">
+        <Button variant="primary" onClick={() => resolveNavigation(false)}>
+          {t('返回编辑')}
+        </Button>
+        <Button variant="danger" onClick={() => resolveNavigation(true)}>
+          {t('丢弃修改并离开')}
+        </Button>
+      </div>
+    </Modal>
+  )
+}
 function WorkspaceApp() {
   const t = useI18n()
-
-  const { initialize, ready, error, page, snapshot, pendingPage, resolveNavigation } =
-    useWorkspace()
+  const initialize = useWorkspace((s) => s.initialize)
+  const ready = useWorkspace((s) => s.ready)
+  const error = useWorkspace((s) => s.error)
+  const page = useWorkspace((s) => s.page)
+  const theme = useWorkspace((s) => s.snapshot.preferences.theme)
+  const locale = useWorkspace((s) => s.snapshot.preferences.locale)
+  const reducedMotion = useWorkspace((s) => s.snapshot.preferences.reducedMotion)
   const [commandOpen, setCommandOpen] = useState(false)
   const [taskOpen, setTaskOpen] = useState(false)
+  const [editingTask, setEditingTask] = useState<Task | null>(null)
+  const closeCommand = useCallback(() => setCommandOpen(false), [])
+  const toggleCommand = useCallback(() => setCommandOpen((open) => !open), [])
+  const closeTask = useCallback(() => {
+    setTaskOpen(false)
+    setEditingTask(null)
+  }, [])
+  const openTask = useCallback(() => {
+    setEditingTask(null)
+    setTaskOpen(true)
+  }, [])
+  const editTask = useCallback((task: Task) => {
+    setEditingTask(task)
+    setTaskOpen(true)
+  }, [])
   useEffect(() => {
     void initialize()
   }, [initialize])
@@ -72,22 +114,10 @@ function WorkspaceApp() {
     return useExecution.getState().watch()
   }, [ready])
   useEffect(() => {
-    document.documentElement.dataset.theme = snapshot.preferences.theme
-    document.documentElement.lang = snapshot.preferences.locale
-    document.documentElement.dataset.motion = snapshot.preferences.reducedMotion
-      ? 'reduced'
-      : 'auto'
-  }, [snapshot.preferences])
-  useEffect(() => {
-    const handler = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
-        setCommandOpen((open) => !open)
-      }
-    }
-    window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
-  }, [])
+    document.documentElement.dataset.theme = theme
+    document.documentElement.lang = locale
+    document.documentElement.dataset.motion = reducedMotion ? 'reduced' : 'auto'
+  }, [theme, locale, reducedMotion])
   if (!ready)
     return error ? (
       <StartupError />
@@ -99,7 +129,7 @@ function WorkspaceApp() {
       </div>
     )
   const pages = {
-    dashboard: <Dashboard onNewTask={() => setTaskOpen(true)} />,
+    dashboard: <Dashboard onNewTask={openTask} onEditTask={editTask} />,
     agents: <Agents />,
     models: <Models />,
     terminal: <Terminal />,
@@ -109,33 +139,20 @@ function WorkspaceApp() {
     settings: <Settings />,
   }
   return (
-    <MotionConfig reducedMotion={snapshot.preferences.reducedMotion ? 'always' : 'user'}>
-      <AppShell onSearch={() => setCommandOpen(true)}>
+    <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
+      <AppShell
+        onSearch={() => setCommandOpen(true)}
+        onToggleSearch={toggleCommand}
+        commandOpen={commandOpen}
+        onCloseCommand={closeCommand}
+        onNewTask={openTask}
+      >
         <Suspense fallback={<div className="page-loading">{t('正在载入模块…')}</div>}>
           {pages[page]}
         </Suspense>
       </AppShell>
-      <CommandMenu
-        open={commandOpen}
-        onClose={() => setCommandOpen(false)}
-        onNewTask={() => setTaskOpen(true)}
-      />
-      <TaskDialog open={taskOpen} onClose={() => setTaskOpen(false)} />
-      <Modal
-        open={!!pendingPage}
-        onClose={() => resolveNavigation(false)}
-        title={t('画布还有未保存的修改')}
-        subtitle={t('离开会丢弃本次修改。可以返回画布保存后再继续。')}
-      >
-        <div className="modal-footer">
-          <Button variant="primary" onClick={() => resolveNavigation(false)}>
-            {t('返回编辑')}
-          </Button>
-          <Button variant="danger" onClick={() => resolveNavigation(true)}>
-            {t('丢弃修改并离开')}
-          </Button>
-        </div>
-      </Modal>
+      <TaskDialog open={taskOpen} onClose={closeTask} task={editingTask} />
+      <NavigationGuard />
     </MotionConfig>
   )
 }

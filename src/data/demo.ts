@@ -1,4 +1,6 @@
 // Read-only visual fixtures. Never feed these records to a repository or runtime.
+import type { WorkflowDraft } from '../domain/types'
+
 export const demoUsage = [18, 26, 21, 41, 33, 52, 46]
 export const demoTokenTotal = demoUsage.reduce((total, value) => total + value, 0)
 export const demoAgents = [
@@ -62,6 +64,24 @@ export const demoTasks = [
     tokens: '—',
   },
 ] as const
+export const demoWorkflow: WorkflowDraft = {
+  id: 'sample-workflow',
+  name: 'AI 资料整理与摘要',
+  createdAt: '2026-12-21T00:00:00.000Z',
+  updatedAt: '2026-12-21T00:00:00.000Z',
+  version: 1,
+  nodes: [
+    { id: 'sample-source', type: 'agent', label: '资料整理 Agent', x: 60, y: 90 },
+    { id: 'sample-summary', type: 'model', label: '生成摘要', x: 290, y: 90 },
+    { id: 'sample-review', type: 'condition', label: '需要人工复核？', x: 520, y: 90 },
+    { id: 'sample-checklist', type: 'tool', label: '整理行动清单', x: 750, y: 90 },
+  ],
+  edges: [
+    { id: 'sample-edge-source-summary', source: 'sample-source', target: 'sample-summary' },
+    { id: 'sample-edge-summary-review', source: 'sample-summary', target: 'sample-review' },
+    { id: 'sample-edge-review-checklist', source: 'sample-review', target: 'sample-checklist' },
+  ],
+}
 export const demoMemories = [
   {
     id: 'sample-memory-1',
