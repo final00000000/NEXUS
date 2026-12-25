@@ -19,13 +19,26 @@ const blank: ModelInput = {
 export function ModelManager() {
   const t = useI18n()
 
-  const { overview, busy, mutate, error } = useData()
+  const models = useData((s) => s.overview?.models)
+  const busy = useData((s) => s.busy)
+  const mutate = useData((s) => s.mutate)
+  const mutationError = useData((s) => s.mutationError)
+  const clearMutationError = useData((s) => s.clearMutationError)
   const demo = useWorkspace((s) => s.demo)
   const [form, setForm] = useState<ModelInput | null>(null)
   const [removing, setRemoving] = useState<ModelConfig | null>(null)
   function edit(model: ModelConfig) {
+    clearMutationError()
     const { id, version, name, provider, baseUrl, modelName, enabled } = model
     setForm({ id, version, name, provider, baseUrl, modelName, enabled })
+  }
+  function addModel() {
+    clearMutationError()
+    setForm({ ...blank })
+  }
+  function removeModel(model: ModelConfig) {
+    clearMutationError()
+    setRemoving(model)
   }
   return (
     <section className="panel section-space">
@@ -33,16 +46,16 @@ export function ModelManager() {
         title={t('已配置模型')}
         subtitle={t('本地配置 · Gemini 与 OpenAI 兼容协议')}
         action={
-          <Button disabled={!desktop || demo} onClick={() => setForm({ ...blank })}>
+          <Button disabled={!desktop || demo} onClick={addModel}>
             <Plus size={15} />
             {t('添加模型')}
           </Button>
         }
       />
       <DataStatus />
-      {overview?.models.length ? (
+      {models?.length ? (
         <div className="data-records">
-          {overview.models.map((model) => (
+          {models.map((model) => (
             <div className="data-record" key={model.id}>
               <div>
                 <strong>{model.name}</strong>
@@ -56,7 +69,7 @@ export function ModelManager() {
                 <Button disabled={demo} onClick={() => edit(model)}>
                   {t('编辑')} {model.name}
                 </Button>
-                <Button disabled={demo || busy} variant="ghost" onClick={() => setRemoving(model)}>
+                <Button disabled={demo || busy} variant="ghost" onClick={() => removeModel(model)}>
                   {t('删除')} {model.name}
                 </Button>
               </div>
@@ -138,9 +151,9 @@ export function ModelManager() {
               />
               {t('启用此配置')}
             </label>
-            {error && (
+            {mutationError && (
               <p role="alert" className="error-banner">
-                {t(error)}
+                {t(mutationError)}
               </p>
             )}
             <div className="modal-footer">
@@ -162,10 +175,10 @@ export function ModelManager() {
           removing?.name ?? '',
         ])}
       >
-        {error && (
+        {mutationError && (
           <div className="modal-body">
             <p role="alert" className="error-banner">
-              {t(error)}
+              {t(mutationError)}
             </p>
           </div>
         )}

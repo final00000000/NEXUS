@@ -1,22 +1,34 @@
 import { useI18n } from '../i18n'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Search, ArrowUpRight, Plus } from 'lucide-react'
 import { navigation } from '../app/navigation'
-import { useWorkspace } from '../stores/workspaceStore'
+import type { PageId } from '../domain/types'
 import { Modal } from './ui'
 export function CommandMenu({
   open,
   onClose,
   onNewTask,
+  onNavigate,
+  allowCreateTask,
 }: {
   open: boolean
   onClose(): void
   onNewTask(): void
+  onNavigate(destination: PageId): void
+  allowCreateTask: boolean
 }) {
   const t = useI18n()
 
   const [search, setSearch] = useState('')
-  const navigate = useWorkspace((s) => s.navigate)
+  const searchInput = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (!open) {
+      setSearch('')
+      return
+    }
+    const frame = requestAnimationFrame(() => searchInput.current?.focus())
+    return () => cancelAnimationFrame(frame)
+  }, [open])
   const items = navigation.filter((item) =>
     `${item.name} ${item.label}`.toLowerCase().includes(search.toLowerCase()),
   )
@@ -30,6 +42,7 @@ export function CommandMenu({
       <div className="command-search">
         <Search size={18} />
         <input
+          ref={searchInput}
           autoFocus
           placeholder={t('搜索页面或操作…')}
           aria-label={t('搜索页面')}
@@ -38,7 +51,7 @@ export function CommandMenu({
         />
       </div>
       <div className="command-results">
-        {!search && (
+        {!search && allowCreateTask && (
           <button
             onClick={() => {
               onClose()
@@ -53,16 +66,13 @@ export function CommandMenu({
           <button
             key={item.id}
             onClick={() => {
-              navigate(item.id)
+              onNavigate(item.id)
               onClose()
               setSearch('')
             }}
           >
             <item.icon size={18} />
-            <span>
-              {t(item.name)}
-              <small>{t(item.label)}</small>
-            </span>
+            <span>{t(item.name)}</span>
             <ArrowUpRight size={15} />
           </button>
         ))}

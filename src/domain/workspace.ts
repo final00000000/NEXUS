@@ -1,4 +1,4 @@
-import type { TaskInput, WorkspaceSnapshot } from './types'
+import type { Activity, TaskInput, WorkspaceSnapshot } from './types'
 
 export function createWorkspace(): WorkspaceSnapshot {
   const now = new Date().toISOString()
@@ -125,18 +125,23 @@ export function validateTask(input: TaskInput): TaskInput {
     throw new Error('任务优先级无效。')
   return { ...input, title, description: input.description.trim() }
 }
-export function activitySeries(snapshot: WorkspaceSnapshot, days: number) {
-  return Array.from({ length: days }, (_, index) => {
-    const date = new Date()
-    date.setDate(date.getDate() - (days - 1 - index))
-    date.setHours(0, 0, 0, 0)
-    const end = new Date(date)
-    end.setDate(end.getDate() + 1)
-    return {
-      label: `${date.getMonth() + 1}/${date.getDate()}`,
-      value: snapshot.activities.filter(
-        (a) => Date.parse(a.createdAt) >= date.getTime() && Date.parse(a.createdAt) < end.getTime(),
-      ).length,
-    }
+function dayKey(date: Date) {
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
+}
+export function activitySeries(activities: readonly Activity[], days: number) {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const buckets = Array.from({ length: days }, (_, index) => {
+    const date = new Date(today)
+    date.setDate(today.getDate() - (days - 1 - index))
+    return { key: dayKey(date), label: `${date.getMonth() + 1}/${date.getDate()}`, value: 0 }
   })
+  const lookup = new Map(buckets.map((bucket, index) => [bucket.key, index]))
+  for (const activity of activities) {
+    const timestamp = Date.parse(activity.createdAt)
+    if (!Number.isFinite(timestamp)) continue
+    const index = lookup.get(dayKey(new Date(timestamp)))
+    if (index !== undefined) buckets[index].value += 1
+  }
+  return buckets.map(({ label, value }) => ({ label, value }))
 }

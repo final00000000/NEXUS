@@ -19,12 +19,25 @@ const blank: AgentInput = {
 export function AgentManager({ query }: { query: string }) {
   const t = useI18n()
 
-  const { overview, busy, mutate, error } = useData()
-  const executions = useExecution((s) => s.overview)
+  const configuredAgents = useData((s) => s.overview?.agents)
+  const models = useData((s) => s.overview?.models)
+  const busy = useData((s) => s.busy)
+  const mutate = useData((s) => s.mutate)
+  const mutationError = useData((s) => s.mutationError)
+  const clearMutationError = useData((s) => s.clearMutationError)
+  const activeAgentIds = useExecution((s) => s.overview?.activeAgentIds)
   const [form, setForm] = useState<AgentInput | null>(null)
   const [removing, setRemoving] = useState<Agent | null>(null)
+  function addAgent() {
+    clearMutationError()
+    setForm({ ...blank })
+  }
+  function removeAgent(agent: Agent) {
+    clearMutationError()
+    setRemoving(agent)
+  }
   const agents =
-    overview?.agents.filter((a) =>
+    configuredAgents?.filter((a) =>
       `${a.name} ${a.description}`.toLowerCase().includes(query.toLowerCase()),
     ) ?? []
   return (
@@ -33,7 +46,7 @@ export function AgentManager({ query }: { query: string }) {
         title={t('本地 Agent 配置')}
         subtitle={t('配置持久保存；运行状态来自当前执行记录')}
         action={
-          <Button disabled={!desktop} onClick={() => setForm({ ...blank })}>
+          <Button disabled={!desktop} onClick={addAgent}>
             <Plus size={15} />
             {t('添加 Agent 配置')}
           </Button>
@@ -49,7 +62,7 @@ export function AgentManager({ query }: { query: string }) {
                   <Bot size={23} />
                 </span>
                 <Badge>
-                  {executions?.activeAgentIds.includes(agent.id)
+                  {activeAgentIds?.includes(agent.id)
                     ? t('running')
                     : agent.status === 'disabled'
                       ? t('已禁用')
@@ -63,19 +76,20 @@ export function AgentManager({ query }: { query: string }) {
               <p>{agent.description || t('暂无描述')}</p>
               <div className="chip-row">
                 <span className="chip">
-                  {overview?.models.find((m) => m.id === agent.modelId)?.name ?? t('未关联模型')}
+                  {models?.find((m) => m.id === agent.modelId)?.name ?? t('未关联模型')}
                 </span>
               </div>
               <div className="record-actions">
                 <Button
                   onClick={() => {
+                    clearMutationError()
                     const { id, version, name, description, agentType, modelId, status } = agent
                     setForm({ id, version, name, description, agentType, modelId, status })
                   }}
                 >
                   {t('编辑')} {agent.name}
                 </Button>
-                <Button variant="ghost" disabled={busy} onClick={() => setRemoving(agent)}>
+                <Button variant="ghost" disabled={busy} onClick={() => removeAgent(agent)}>
                   {t('删除')} {agent.name}
                 </Button>
               </div>
@@ -145,7 +159,7 @@ export function AgentManager({ query }: { query: string }) {
                 onChange={(e) => setForm({ ...form, modelId: e.target.value || null })}
               >
                 <option value="">{t('暂不关联')}</option>
-                {overview?.models.map((m) => (
+                {models?.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}
                   </option>
@@ -164,9 +178,9 @@ export function AgentManager({ query }: { query: string }) {
                 <option value="disabled">{t('禁用配置')}</option>
               </select>
             </label>
-            {error && (
+            {mutationError && (
               <p role="alert" className="error-banner">
-                {t(error)}
+                {t(mutationError)}
               </p>
             )}
             <div className="modal-footer">
@@ -186,10 +200,10 @@ export function AgentManager({ query }: { query: string }) {
         title={t('删除 Agent 配置')}
         subtitle={t('确认删除「{0}」？请先解除关联任务和会话。', [removing?.name ?? ''])}
       >
-        {error && (
+        {mutationError && (
           <div className="modal-body">
             <p role="alert" className="error-banner">
-              {t(error)}
+              {t(mutationError)}
             </p>
           </div>
         )}

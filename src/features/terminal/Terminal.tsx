@@ -15,10 +15,20 @@ import { TaskHistory } from './TaskHistory'
 const historyEvents = ['changed', 'recordError', 'restored'] as const
 export default function Terminal() {
   const t = useI18n()
-  const state = useExecution()
-  const { snapshot, runtime, demo } = useWorkspace()
-  const overview = useData((s) => s.overview)
-  const agents = overview?.agents ?? []
+  const executionRuns = useExecution((s) => s.overview?.runs)
+  const codexAvailable = useExecution((s) => s.overview?.capabilities.codex)
+  const geminiAvailable = useExecution((s) => s.overview?.capabilities.gemini)
+  const executionError = useExecution((s) => s.error)
+  const refreshError = useExecution((s) => s.refreshError)
+  const loading = useExecution((s) => s.loading)
+  const selectedId = useExecution((s) => s.selected)
+  const selectExecution = useExecution((s) => s.select)
+  const startExecution = useExecution((s) => s.start)
+  const cancelExecution = useExecution((s) => s.cancel)
+  const tasks = useWorkspace((s) => s.snapshot.tasks)
+  const runtime = useWorkspace((s) => s.runtime)
+  const demo = useWorkspace((s) => s.demo)
+  const agents = useData((s) => s.overview?.agents)
   const [open, setOpen] = useState(false)
   const [cwd, setCwd] = useState('')
   const [kind, setKind] = useState<RunKind>('shell')
@@ -30,7 +40,6 @@ export default function Terminal() {
   const [opened, setOpened] = useState<RunRecord | null>(null)
   const [selectedError, setSelectedError] = useState('')
   const history = useHistory(executionService.history, historyEvents, !demo)
-  const selectedId = state.selected
   useEffect(() => {
     setSelectedError('')
     if (!selectedId || demo) return
@@ -48,25 +57,27 @@ export default function Terminal() {
       },
     })
   }, [selectedId, demo])
-  const recent = state.overview?.runs ?? []
+  const recent = demo ? [] : (executionRuns ?? [])
+  const visibleOpened = demo ? null : opened
+  const visibleExecutionError = demo ? '' : executionError || refreshError || selectedError
   const runs =
-    opened?.id === selectedId && !recent.some((r) => r.id === opened.id)
-      ? [...recent, opened]
+    visibleOpened?.id === selectedId && !recent.some((r) => r.id === visibleOpened.id)
+      ? [...recent, visibleOpened]
       : recent
   const active = selectedError
     ? undefined
-    : (runs.find((r) => r.id === state.selected && !closed.includes(r.id)) ??
+    : (runs.find((r) => r.id === selectedId && !closed.includes(r.id)) ??
       runs.find((r) => !closed.includes(r.id)))
   function select(id: string, record?: RunRecord) {
     setSelectedError('')
     if (record) setOpened(record)
     setClosed((ids) => ids.filter((value) => value !== id))
-    state.select(id)
+    selectExecution(id)
   }
   async function start(input?: StartRun) {
     const request = input ?? {
       title:
-        snapshot.tasks.find((r) => r.id === taskId)?.title ??
+        tasks.find((r) => r.id === taskId)?.title ??
         (kind === 'shell' ? 'PowerShell' : `${kind} · ${prompt.slice(0, 50)}`),
       kind,
       cwd,
@@ -75,7 +86,7 @@ export default function Terminal() {
       agentId: agentId || null,
       timeoutSeconds: 900,
     }
-    if (await state.start(request)) {
+    if (await startExecution(request)) {
       setLast(request)
       setOpen(false)
     }
@@ -102,9 +113,10 @@ export default function Terminal() {
           'PowerShell 按本机权限执行；Codex/Gemini 默认只读。关闭应用将停止进程，重启后保留历史。',
         )}
       </p>
-      {(state.error || state.refreshError || selectedError) && (
+      {demo && <div className="inline-note">{t('演示视图中已隐藏真实执行记录。')}</div>}
+      {visibleExecutionError && (
         <p role="alert" className="form-error">
-          {t(state.error || state.refreshError || selectedError)}
+          {t(visibleExecutionError)}
         </p>
       )}
       <section className="terminal-window">
@@ -134,13 +146,13 @@ export default function Terminal() {
               <span>PID {active.pid ?? '—'}</span>
               <Badge>{t(active.status)}</Badge>
               {active.status === 'running' && (
-                <Button variant="danger" onClick={() => void state.cancel(active.id)}>
+                <Button variant="danger" onClick={() => void cancelExecution(active.id)}>
                   <Square size={14} />
                   {t('停止进程')}
                 </Button>
               )}
               {active.status !== 'running' && last && (
-                <Button onClick={() => void start(last)} disabled={state.loading}>
+                <Button onClick={() => void start(last)} disabled={loading}>
                   <RotateCcw size={14} />
                   {t('重新执行上次输入')}
                 </Button>
@@ -230,12 +242,8 @@ export default function Terminal() {
               >
                 <option value="shell">PowerShell</option>
                 <option value="command">{t('PowerShell 命令')}</option>
-                <option value="codex">
-                  Codex CLI {state.overview?.capabilities.codex ? '' : t('未安装')}
-                </option>
-                <option value="gemini">
-                  Gemini CLI {state.overview?.capabilities.gemini ? '' : t('未安装')}
-                </option>
+                <option value="codex">Codex CLI {codexAvailable ? '' : t('未安装')}</option>
+                <option value="gemini">Gemini CLI {geminiAvailable ? '' : t('未安装')}</option>
               </select>
             </label>
             <label>
@@ -253,12 +261,12 @@ export default function Terminal() {
                 value={taskId}
                 onChange={(e) => {
                   setTaskId(e.target.value)
-                  const task = snapshot.tasks.find((item) => item.id === e.target.value)
+                  const task = tasks.find((item) => item.id === e.target.value)
                   if (task) setPrompt(`${task.title}\n${task.description}`)
                 }}
               >
                 <option value="">{t('不关联')}</option>
-                {snapshot.tasks
+                {tasks
                   .filter((r) => r.status === 'draft')
                   .map((r) => (
                     <option key={r.id} value={r.id}>
@@ -272,7 +280,7 @@ export default function Terminal() {
               <select value={agentId} onChange={(e) => setAgentId(e.target.value)}>
                 <option value="">{t('不关联')}</option>
                 {agents
-                  .filter((a) => a.agentType === kind && a.status !== 'disabled')
+                  ?.filter((a) => a.agentType === kind && a.status !== 'disabled')
                   .map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}
@@ -292,9 +300,9 @@ export default function Terminal() {
                 />
               </label>
             )}
-            {state.error && (
+            {visibleExecutionError && (
               <p role="alert" className="form-error">
-                {t(state.error)}
+                {t(visibleExecutionError)}
               </p>
             )}
           </div>
@@ -302,8 +310,8 @@ export default function Terminal() {
             <Button type="button" onClick={() => setOpen(false)}>
               {t('取消')}
             </Button>
-            <Button variant="primary" disabled={state.loading}>
-              {state.loading ? t('启动中…') : t('开始执行')}
+            <Button variant="primary" disabled={loading}>
+              {loading ? t('启动中…') : t('开始执行')}
             </Button>
           </div>
         </form>

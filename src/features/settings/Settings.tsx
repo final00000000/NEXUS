@@ -20,9 +20,23 @@ import { Badge, Button, PageHeader, SectionHeading, Switch } from '../../compone
 export default function Settings() {
   const t = useI18n()
 
-  const { snapshot, runtime, updatePreferences, renameWorkspace, saving, navigate } = useWorkspace()
-  const [name, setName] = useState(snapshot.workspaceName)
-  const overview = useData((s) => s.overview)
+  const workspaceName = useWorkspace((s) => s.snapshot.workspaceName)
+  const theme = useWorkspace((s) => s.snapshot.preferences.theme)
+  const locale = useWorkspace((s) => s.snapshot.preferences.locale)
+  const reducedMotion = useWorkspace((s) => s.snapshot.preferences.reducedMotion)
+  const sidebarCollapsed = useWorkspace((s) => s.snapshot.preferences.sidebarCollapsed)
+  const demo = useWorkspace((s) => s.demo)
+  const schemaVersion = useWorkspace((s) => s.snapshot.schemaVersion)
+  const revision = useWorkspace((s) => s.snapshot.revision)
+  const taskCount = useWorkspace((s) => s.snapshot.tasks.length)
+  const runtime = useWorkspace((s) => s.runtime)
+  const updatePreferences = useWorkspace((s) => s.updatePreferences)
+  const renameWorkspace = useWorkspace((s) => s.renameWorkspace)
+  const saving = useWorkspace((s) => s.saving)
+  const navigate = useWorkspace((s) => s.navigate)
+  const [name, setName] = useState(workspaceName)
+  const databaseSchemaVersion = useData((s) => s.overview?.database.schemaVersion)
+  const databasePath = useData((s) => s.overview?.database.path)
   return (
     <div>
       <PageHeader
@@ -38,30 +52,31 @@ export default function Settings() {
               subtitle={t('属于你的本地数字空间')}
               action={<Monitor size={18} className="muted" />}
             />
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                void renameWorkspace(name)
-              }}
-            >
-              <label className="settings-label">{t('工作区名称')}</label>
-              <div className="inline-form">
-                <input
-                  aria-label={t('工作区名称')}
-                  maxLength={80}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-                <Button
-                  type="submit"
-                  disabled={saving || !name.trim() || name === snapshot.workspaceName}
-                >
-                  <Save size={14} />
-                  {t('保存')}
-                </Button>
-              </div>
-              <p className="field-hint">{t('显示在侧栏，随工作区状态保存在本地。')}</p>
-            </form>
+            {demo ? (
+              <p className="inline-note">{t('演示视图中隐藏工作区名称，退出后可继续编辑。')}</p>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void renameWorkspace(name)
+                }}
+              >
+                <label className="settings-label">{t('工作区名称')}</label>
+                <div className="inline-form">
+                  <input
+                    aria-label={t('工作区名称')}
+                    maxLength={80}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                  <Button type="submit" disabled={saving || !name.trim() || name === workspaceName}>
+                    <Save size={14} />
+                    {t('保存')}
+                  </Button>
+                </div>
+                <p className="field-hint">{t('显示在侧栏，随工作区状态保存在本地。')}</p>
+              </form>
+            )}
           </section>
           <section className="panel settings-section">
             <SectionHeading
@@ -73,13 +88,15 @@ export default function Settings() {
               {[
                 { id: 'dark', label: t('深色'), icon: Moon },
                 { id: 'light', label: t('浅色'), icon: Sun },
-              ].map((theme) => (
+              ].map((themeOption) => (
                 <button
-                  key={theme.id}
-                  className={`theme-option ${snapshot.preferences.theme === theme.id ? 'selected' : ''}`}
-                  onClick={() => void updatePreferences({ theme: theme.id as 'dark' | 'light' })}
+                  key={themeOption.id}
+                  className={`theme-option ${theme === themeOption.id ? 'selected' : ''}`}
+                  onClick={() =>
+                    void updatePreferences({ theme: themeOption.id as 'dark' | 'light' })
+                  }
                 >
-                  <div className={`theme-preview theme-${theme.id}`}>
+                  <div className={`theme-preview theme-${themeOption.id}`}>
                     <i />
                     <div>
                       <b />
@@ -88,9 +105,9 @@ export default function Settings() {
                     </div>
                   </div>
                   <span>
-                    <theme.icon size={15} />
-                    {theme.label}
-                    {snapshot.preferences.theme === theme.id && <Check size={15} />}
+                    <themeOption.icon size={15} />
+                    {themeOption.label}
+                    {theme === themeOption.id && <Check size={15} />}
                   </span>
                 </button>
               ))}
@@ -104,7 +121,7 @@ export default function Settings() {
                 aria-label={t('界面语言')}
                 className="locale-select"
                 disabled={saving}
-                value={snapshot.preferences.locale}
+                value={locale}
                 onChange={(e) =>
                   void updatePreferences({ locale: e.target.value as 'zh-CN' | 'en-US' })
                 }
@@ -119,10 +136,8 @@ export default function Settings() {
                 <p>{t('减少过渡动画，让界面更加安静。')}</p>
               </div>
               <Switch
-                checked={snapshot.preferences.reducedMotion}
-                onChange={() =>
-                  void updatePreferences({ reducedMotion: !snapshot.preferences.reducedMotion })
-                }
+                checked={reducedMotion}
+                onChange={() => void updatePreferences({ reducedMotion: !reducedMotion })}
                 label={t('减少动态效果')}
               />
             </div>
@@ -132,10 +147,10 @@ export default function Settings() {
                 <p>{t('为内容留出更多空间。')}</p>
               </div>
               <Switch
-                checked={snapshot.preferences.sidebarCollapsed}
+                checked={sidebarCollapsed}
                 onChange={() =>
                   void updatePreferences({
-                    sidebarCollapsed: !snapshot.preferences.sidebarCollapsed,
+                    sidebarCollapsed: !sidebarCollapsed,
                   })
                 }
                 label={t('收起侧边栏设置')}
@@ -148,38 +163,45 @@ export default function Settings() {
               subtitle={t('本地优先，持久保留')}
               action={<Database size={18} className="muted" />}
             />
-            <div className="detail-list">
-              <div>
-                <span>{t('当前存储')}</span>
-                <strong>
+            {demo ? (
+              <p className="inline-note">
+                {t('演示视图会隐藏真实存储信息，并停用备份与恢复操作。')}
+              </p>
+            ) : (
+              <>
+                <div className="detail-list">
+                  <div>
+                    <span>{t('当前存储')}</span>
+                    <strong>
+                      {runtime?.mode === 'desktop'
+                        ? t('SQLite · 应用专属持久目录')
+                        : t('浏览器 localStorage · 预览')}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>{t('数据版本')}</span>
+                    <strong>
+                      Schema {databaseSchemaVersion ?? schemaVersion} / Revision {revision}
+                    </strong>
+                  </div>
+                  <div>
+                    <span>{t('真实任务草稿')}</span>
+                    <strong>{taskCount}</strong>
+                  </div>
+                </div>
+                <div className="storage-path">
+                  <FolderLock size={16} />
+                  <code>{databasePath ?? runtime?.dataPath}</code>
+                </div>
+                <p className="field-hint">
                   {runtime?.mode === 'desktop'
-                    ? t('SQLite · 应用专属持久目录')
-                    : t('浏览器 localStorage · 预览')}
-                </strong>
-              </div>
-              <div>
-                <span>{t('数据版本')}</span>
-                <strong>
-                  Schema {overview?.database.schemaVersion ?? snapshot.schemaVersion} / Revision{' '}
-                  {snapshot.revision}
-                </strong>
-              </div>
-              <div>
-                <span>{t('真实任务草稿')}</span>
-                <strong>{snapshot.tasks.length}</strong>
-              </div>
-            </div>
-            <div className="storage-path">
-              <FolderLock size={16} />
-              <code>{overview?.database.path ?? runtime?.dataPath}</code>
-            </div>
-            <p className="field-hint">
-              {runtime?.mode === 'desktop'
-                ? t('SQLite 事务提交后保存。原 JSON 在首次导入后保留，后续数据统一写入数据库。')
-                : t('浏览器清理站点数据会删除预览草稿。桌面版本使用独立的应用数据目录。')}
-            </p>
-            <DataStatus />
-            {runtime?.mode === 'desktop' && <BackupPanel />}
+                    ? t('SQLite 事务提交后保存。原 JSON 在首次导入后保留，后续数据统一写入数据库。')
+                    : t('浏览器清理站点数据会删除预览草稿。桌面版本使用独立的应用数据目录。')}
+                </p>
+                <DataStatus />
+                {runtime?.mode === 'desktop' && <BackupPanel />}
+              </>
+            )}
           </section>
         </div>
         <aside className="settings-aside">

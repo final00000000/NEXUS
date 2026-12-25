@@ -34,8 +34,30 @@ export default function Models() {
   })
   const keyRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
+    if (demo) return
     void refresh()
-  }, [refresh, models])
+  }, [demo, refresh, models])
+  useEffect(() => {
+    if (demo && calling) void cancel()
+  }, [cancel, calling, demo])
+  if (demo)
+    return (
+      <div>
+        <PageHeader
+          eyebrow={t('模型与连接')}
+          title={t('模型中心')}
+          description={t('演示视图中已隐藏真实模型信息。')}
+        />
+        <section className="panel section-space">
+          <div className="inline-note">
+            <ShieldCheck size={18} />
+            <span>
+              {t('真实模型名称、服务端点和调用记录在演示视图中隐藏。退出演示视图后可查看。')}
+            </span>
+          </div>
+        </section>
+      </div>
+    )
   const active = models?.find((m) => m.id === overview?.activeModelId)
   const selectedRuntime = overview?.models.find((m) => m.modelId === selected?.id)
   const current = models?.find((m) => m.id === selected?.id)

@@ -1,5 +1,5 @@
 import { useI18n } from '../../i18n'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   addEdge,
   Background,
@@ -16,6 +16,7 @@ import '@xyflow/react/dist/style.css'
 import { Bot, Braces, GitBranch, MousePointer2, Play, Save, Wrench } from 'lucide-react'
 import { useWorkspace } from '../../stores/workspaceStore'
 import type { FlowNode } from '../../domain/types'
+import { demoWorkflow } from '../../data/demo'
 import { PlanPanel } from '../agents/PlanPanel'
 import { SchedulePanel } from './SchedulePanel'
 import { Badge, Button, PageHeader, PhaseNotice } from '../../components/ui'
@@ -29,8 +30,13 @@ type CanvasNode = Node<{ label: string; kind: FlowNode['type'] }>
 export default function WorkflowPage() {
   const t = useI18n()
 
-  const { snapshot, saveWorkflow, saving, notify, setWorkflowDirty, demo } = useWorkspace()
-  const draft = snapshot.workflow
+  const draft = useWorkspace((s) => s.snapshot.workflow)
+  const theme = useWorkspace((s) => s.snapshot.preferences.theme)
+  const saveWorkflow = useWorkspace((s) => s.saveWorkflow)
+  const saving = useWorkspace((s) => s.saving)
+  const notify = useWorkspace((s) => s.notify)
+  const setWorkflowDirty = useWorkspace((s) => s.setWorkflowDirty)
+  const demo = useWorkspace((s) => s.demo)
   const [name, setName] = useState(draft.name)
   const [dirty, setDirty] = useState(false)
   const editRevision = useRef(0)
@@ -49,6 +55,22 @@ export default function WorkflowPage() {
   const [edges, setEdges, changeEdges] = useEdgesState<Edge>(
     draft.edges.map((e) => ({ ...e, animated: false })),
   )
+  const demoNodes = useMemo<CanvasNode[]>(
+    () =>
+      demoWorkflow.nodes.map((node) => ({
+        id: node.id,
+        position: { x: node.x, y: node.y },
+        data: { label: t(node.label), kind: node.type },
+        className: `flow-node-${node.type}`,
+      })),
+    [t],
+  )
+  const demoEdges = useMemo<Edge[]>(
+    () => demoWorkflow.edges.map((edge) => ({ ...edge, animated: false })),
+    [],
+  )
+  const visibleNodes = demo ? demoNodes : nodes
+  const visibleEdges = demo ? demoEdges : edges
   const onConnect = useCallback(
     (connection: Connection) => {
       setEdges((items) => addEdge(connection, items))
@@ -116,7 +138,7 @@ export default function WorkflowPage() {
               <Play size={14} />
               {t('运行说明')}
             </Button>
-            <Button variant="primary" onClick={() => void save()} disabled={saving}>
+            <Button variant="primary" onClick={() => void save()} disabled={saving || demo}>
               <Save size={15} />
               {saving ? t('保存中…') : t('保存草稿')}
             </Button>
@@ -124,7 +146,11 @@ export default function WorkflowPage() {
         }
       />
       <PhaseNotice phase={6}>
-        {t('画布用于设计连接；生成的执行计划独立保存，编辑画布不会修改已保存的执行版本。')}
+        {t(
+          demo
+            ? '演示视图展示独立样例流程，真实工作流草稿不会在此显示或修改。'
+            : '画布用于设计连接；生成的执行计划独立保存，编辑画布不会修改已保存的执行版本。',
+        )}
       </PhaseNotice>
       <div className="workflow-editor">
         <aside className="node-palette">
@@ -132,7 +158,7 @@ export default function WorkflowPage() {
           <h3>{t('构建你的流程')}</h3>
           <p>{t('点击添加节点，拖动端点连接。')}</p>
           {kinds.map((kind) => (
-            <button key={kind.type} onClick={() => add(kind.type, t(kind.name))}>
+            <button key={kind.type} disabled={demo} onClick={() => add(kind.type, t(kind.name))}>
               <span className={`node-icon ${kind.type}`}>
                 <kind.icon size={18} />
               </span>
@@ -153,7 +179,8 @@ export default function WorkflowPage() {
             <input
               aria-label={t('工作流名称')}
               maxLength={120}
-              value={name}
+              readOnly={demo}
+              value={demo ? t(demoWorkflow.name) : name}
               onChange={(e) => {
                 setName(e.target.value)
                 markDirty()
@@ -163,32 +190,37 @@ export default function WorkflowPage() {
               {dirty ? t('未保存') : t('已保存草稿')}
             </Badge>
             <span>
-              {nodes.length} {t('节点 ·')}
-              {edges.length} {t('连接')}
+              {visibleNodes.length} {t('节点 ·')}
+              {visibleEdges.length} {t('连接')}
             </span>
           </div>
           <div className="flow-canvas">
             <ReactFlow
-              nodes={nodes}
-              edges={edges}
+              nodes={visibleNodes}
+              edges={visibleEdges}
               onNodesChange={(changes) => {
+                if (demo) return
                 changeNodes(changes)
                 if (changes.some((c) => c.type !== 'select' && c.type !== 'dimensions')) markDirty()
               }}
               onEdgesChange={(changes) => {
+                if (demo) return
                 changeEdges(changes)
                 if (changes.some((c) => c.type !== 'select')) markDirty()
               }}
               onConnect={onConnect}
+              nodesDraggable={!demo}
+              nodesConnectable={!demo}
+              elementsSelectable={!demo}
               fitView
-              colorMode={snapshot.preferences.theme}
-              deleteKeyCode={['Backspace', 'Delete']}
+              colorMode={theme}
+              deleteKeyCode={demo ? null : ['Backspace', 'Delete']}
               minZoom={0.3}
               maxZoom={1.7}
             >
               <Background variant={BackgroundVariant.Dots} gap={22} size={1} />
               <Controls showInteractive={false} />
-              {!nodes.length && (
+              {!visibleNodes.length && (
                 <div className="canvas-empty">
                   <GitBranch size={30} />
                   <h3>{t('从一个节点开始')}</h3>

@@ -9,6 +9,7 @@ interface State {
   overview: ExecutionOverview | null
   error: string | null
   refreshError: string | null
+  refreshing: boolean
   loading: boolean
   selected: string | null
   select(id: string): void
@@ -24,6 +25,7 @@ export const useExecution = create<State>((set, get) => {
     overview: null,
     error: null,
     refreshError: null,
+    refreshing: false,
     loading: false,
     selected: null,
     select: (selected) => set({ selected }),
@@ -40,6 +42,7 @@ export const useExecution = create<State>((set, get) => {
         refreshAgain = true
         return refreshing
       }
+      set({ refreshing: true, refreshError: null })
       refreshing = (async () => {
         do {
           refreshAgain = false
@@ -51,15 +54,13 @@ export const useExecution = create<State>((set, get) => {
         } while (refreshAgain)
       })().finally(() => {
         refreshing = undefined
+        set({ refreshing: false })
       })
       return refreshing
     },
     async start(input) {
       if (get().loading) return null
-      if (useWorkspace.getState().demo) {
-        set({ error: 'EXEC_DEMO' })
-        return null
-      }
+      if (useWorkspace.getState().demo) return null
       set({ loading: true, error: null })
       try {
         const { id } = await executionService.start(input)
@@ -74,6 +75,7 @@ export const useExecution = create<State>((set, get) => {
       }
     },
     async cancel(id) {
+      if (useWorkspace.getState().demo) return
       set({ error: null })
       try {
         await executionService.cancel(id)

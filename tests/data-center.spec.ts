@@ -94,6 +94,29 @@ test('real SQLite: UI CRUD, process restart, statistics, backups and restore', a
       page.locator('.analytics-metric').filter({ hasText: '平均调用耗时' }),
     ).toContainText('1.20s')
     await expect(page.locator('.data-records')).toContainText('Local test model')
+    bridge.nextFailure = {
+      command: 'data_request',
+      action: 'overview',
+      message: 'TEST_READ_FAILURE',
+    }
+    await page.locator('.segmented button').nth(1).click()
+    await expect(page.getByRole('alert')).toContainText('TEST_READ_FAILURE')
+    await expect(page.locator('.analytics-metric').filter({ hasText: 'TOKEN 使用' })).toContainText(
+      '—',
+    )
+    await expect(page.locator('.data-records')).toHaveCount(0)
+    await expect(page.locator('.analytics-chart-placeholder')).toContainText('统计读取失败')
+    bridge.nextDelay = {
+      command: 'data_request',
+      action: 'overview',
+      milliseconds: 700,
+    }
+    await page.getByRole('button', { name: '刷新数据', exact: true }).click()
+    await expect(page.locator('.analytics-chart-placeholder')).toContainText('正在读取本地数据')
+    await expect(page.locator('.analytics-metric').filter({ hasText: 'TOKEN 使用' })).toContainText(
+      '150',
+    )
+    await expect(page.locator('.data-records')).toContainText('Local test model')
     await page.screenshot({ path: info.outputPath('analytics-1366.png') })
     await navigate(page, '设置')
     await navigate(page, '立即备份')
@@ -160,7 +183,34 @@ test('real SQLite: UI errors, reference protection, demo isolation and startup r
     await expect(page.getByRole('dialog').getByRole('alert')).toContainText('约束')
     await page.getByRole('dialog').getByRole('button', { name: '取消', exact: true }).click()
     await navigate(page, '探索演示视图')
-    await expect(page.getByRole('button', { name: '添加模型', exact: true })).toBeDisabled()
+    await expect(page.getByRole('button', { name: '添加模型', exact: true })).toHaveCount(0)
+    await expect(page.getByText('演示视图中已隐藏真实模型信息。', { exact: true })).toBeVisible()
+    await expect(page.getByText('Validation model', { exact: true })).toHaveCount(0)
+    await expect(page.getByText('https://example.com/v1', { exact: true })).toHaveCount(0)
+    await navigate(page, '总控中心')
+    await expect(page.getByRole('heading', { name: '演示状态', exact: true })).toBeVisible()
+    await expect(page.getByText('演示期间真实系统诊断信息已隐藏。')).toBeVisible()
+    await expect(page.getByText('系统概况', { exact: true })).toHaveCount(0)
+    await navigate(page, '设置')
+    await expect(page.getByLabel('工作区名称', { exact: true })).toHaveCount(0)
+    await expect(page.getByText('真实任务草稿', { exact: true })).toHaveCount(0)
+    await expect(page.locator('.storage-path')).toHaveCount(0)
+    await expect(page.getByText('数据库备份与恢复', { exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: '刷新数据', exact: true })).toHaveCount(0)
+    const backupCalls = bridge.requests.filter(({ command, args }) => {
+      const request = (args as { request?: { action?: string } }).request
+      return (
+        command === 'data_request' &&
+        [
+          'listBackups',
+          'createBackup',
+          'restoreBackup',
+          'checkIntegrity',
+          'setAutoBackup',
+        ].includes(request?.action ?? '')
+      )
+    })
+    expect(backupCalls).toHaveLength(0)
     await navigate(page, '智能体中心')
     await expect(page.getByRole('button', { name: '添加 Agent 配置', exact: true })).toHaveCount(0)
     await navigate(page, '退出演示视图')
@@ -191,6 +241,44 @@ test('real SQLite: UI errors, reference protection, demo isolation and startup r
     expect(await readFile(path.join(root, protectedFolder!, 'nexus.sqlite'), 'utf8')).toBe(
       'corrupt-test-original',
     )
+  } finally {
+    await bridge.stop()
+  }
+})
+
+test('busy modal remains open when Escape is pressed during a failed save', async ({
+  page,
+}, info) => {
+  const root = info.outputPath('sqlite-data')
+  await mkdir(root, { recursive: true })
+  await writeFile(path.join(root, '.nexus-test-harness'), '')
+  const bridge = new Bridge(root)
+  await bind(page, () => bridge)
+  try {
+    await page.goto('/')
+    await expect(page.getByRole('heading', { name: '总控中心', exact: true })).toBeVisible()
+    await navigate(page, '模型中心')
+    await navigate(page, '添加模型')
+    const dialog = page.getByRole('dialog', { name: '添加模型配置' })
+    await page.getByLabel('配置名称').fill('Busy modal test')
+    await page.getByLabel('Base URL').fill('https://example.com/v1')
+    await page.getByLabel('模型标识').fill('busy-modal')
+    bridge.nextDelay = { command: 'data_request', action: 'saveModel', milliseconds: 600 }
+    bridge.nextFailure = {
+      command: 'data_request',
+      action: 'saveModel',
+      message: 'TEST_BUSY_SAVE_FAILURE',
+    }
+    await navigate(page, '保存模型')
+    await expect(dialog.getByRole('button', { name: '保存中…', exact: true })).toBeDisabled()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('alert')).toContainText('TEST_BUSY_SAVE_FAILURE')
+    await expect(dialog).toBeVisible()
+    await dialog.getByRole('button', { name: '关闭对话框' }).click()
+    await expect(dialog).toHaveCount(0)
+    await navigate(page, '添加模型')
+    await expect(page.getByRole('dialog', { name: '添加模型配置' })).toBeVisible()
   } finally {
     await bridge.stop()
   }

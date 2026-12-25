@@ -176,6 +176,20 @@ cancelled|Cancelled
 interrupted|Interrupted
 EXEC_DESKTOP|Execution requires the NEXUS desktop app.
 EXEC_DEMO|Execution is disabled in demo mode.
+TASK_DEMO|Demo mode cannot create a real task draft.
+TASK_UPDATE_DEMO|Demo mode cannot edit a real task draft.
+WORKFLOW_DEMO|Demo mode cannot save a real workflow draft.
+WORKSPACE_DEMO|Demo mode cannot rename the real workspace.
+演示视图中已隐藏真实执行记录。|Real execution records are hidden in demo view.
+演示视图中隐藏工作区名称，退出后可继续编辑。|The workspace name is hidden in demo view. Exit demo view to edit it.
+演示视图会隐藏真实存储信息，并停用备份与恢复操作。|Real storage details are hidden, and backup and restore are disabled in demo view.
+演示视图下工作流画布为只读，退出演示视图后才能编辑和保存。|The workflow canvas is read-only in demo view. Exit demo view to edit and save.
+演示视图展示独立样例流程，真实工作流草稿不会在此显示或修改。|Demo view shows an isolated sample flow. The real workflow draft is hidden and unchanged.
+AI 资料整理与摘要|AI research and summary
+资料整理 Agent|Research agent
+生成摘要|Generate summary
+需要人工复核？|Needs human review?
+整理行动清单|Prepare action checklist
 EXEC_DIRECTORY|Choose an existing absolute local working directory.
 EXEC_INPUT|Check the title, prompt and execution timeout.
 EXEC_NOT_INSTALLED|The selected CLI is not installed or cannot be located.
@@ -266,6 +280,7 @@ NEXUS 首页|NEXUS home
 活动通知|Activity notifications
 工作区活动|Workspace activity
 关闭通知|Close notifications
+关闭导航|Close navigation
 还没有本地活动。|No local activity yet.
 打开个人工作区设置|Open personal workspace settings
 本地桌面工作区|Local desktop workspace
@@ -276,6 +291,10 @@ NEXUS 首页|NEXUS home
 退出演示视图|Exit demo view
 探索演示视图|Explore demo view
 演示视图|Demo view
+演示工作区|Demo workspace
+Agent 数量：{0}|Agent count: {0}
+演示视图中已隐藏真实模型信息。|Real model information is hidden in demo view.
+真实模型名称、服务端点和调用记录在演示视图中隐藏。退出演示视图后可查看。|Real model names, service endpoints and call history are hidden in demo view. Exit demo view to see them.
 标记为“示例”的指标和内容来自独立样例，不代表真实运行。|Items marked as samples are isolated demo data, not actual activity.
 返回真实工作区|Return to workspace
 画布修改尚未保存，确定重新载入吗？|Canvas changes are unsaved. Reload anyway?
@@ -291,12 +310,26 @@ NEXUS 首页|NEXUS home
 搜索页面或操作…|Search pages or actions…
 搜索页面|Search pages
 创建任务草稿|Create task draft
+编辑任务草稿|Edit task draft
+修改后保存会更新本地草稿，不影响已有执行记录。|Saving updates the local draft without changing existing execution records.
+保存修改|Save changes
+编辑 {0}|Edit {0}
+任务草稿已更新|Task draft updated
+任务不存在。|The task no longer exists.
+任务名称需要 1–120 个字符。|Task title must be 1–120 characters.
+任务描述不能超过 2000 个字符。|Task description cannot exceed 2000 characters.
+任务优先级无效。|Invalid task priority.
 没有找到匹配的页面|No matching pages
 Tab 选择 · Enter 打开|Tab to select · Enter to open
 ESC 关闭|ESC to close
 浏览器布局预览 · 模型、Agent、会话与 SQLite 备份请在桌面版管理。|Browser layout preview · Manage models, agents, conversations and SQLite backups in the desktop app.
 刷新数据|Refresh data
 正在读取本地数据…|Loading local data…
+正在更新本地数据…|Updating local data…
+当前显示已读取数据，后台更新中。|Showing loaded data while it updates in the background.
+更新失败，显示上次成功数据|Update failed. Showing the last successful data.
+更新失败，显示上次成功状态|Update failed. Showing the last successful status.
+更新中|Updating
 先捕捉想法，准备好后交给你的 Agent。|Capture the idea now and hand it to your agent when ready.
 任务名称|Task title
 例如：整理本周产品迭代计划|For example: Plan this week's product iteration
@@ -387,6 +420,11 @@ API 成功率|API success rate
 平均调用耗时|Average call duration
 示例 · 调用时长|Sample · Call duration
 依据模型调用记录|Based on model calls
+数据已保存，但未能刷新数据。|Data was saved, but the view could not be refreshed.
+统计读取失败，刷新后重试。|Statistics could not be loaded. Refresh and try again.
+浏览器预览不提供真实统计。|Real statistics are available in the desktop app.
+统计暂不可用|Statistics unavailable
+模型排行暂不可用|Model rankings unavailable
 本地活动|Local activity
 真实 · 近 {0} 天|Actual · Last {0} days
 看见每次调用的价值，理解你的工作节奏。|Understand each call and your working rhythm.
@@ -434,7 +472,23 @@ TOKEN 消耗|Tokens consumed
 一处掌握你的 Agent、任务与数字世界。|Your agents, tasks and digital world in one place.
 创建任务|Create task
 把想法，变成下一步|Turn an idea into your next step
-连接智能，保持专注。你的工作空间已准备就绪。|Connect intelligence and stay focused. Your workspace is ready.
+集中管理模型、Agent、任务与记忆，真实状态与演示内容清楚区分。|Manage models, agents, tasks and memory in one place, with real status kept distinct from demos.
+跳到主要内容|Skip to main content
+上次保存未完成，请查看顶部提示。|The last save did not complete. See the message above.
+正在重试保存…|Retrying save…
+运行数据读取失败|Failed to load runtime data
+数据读取失败|Failed to load data
+请查看数据状态提示。|See the data status message.
+刷新运行状态|Refresh runtime status
+正在刷新运行状态…|Refreshing runtime status…
+正在读取运行统计…|Loading execution statistics…
+重试运行统计|Retry execution statistics
+读取完成后会显示真实运行数据。|Actual runtime data will appear after loading.
+浏览器预览不读取桌面运行数据。|Browser preview does not read desktop runtime data.
+桌面端专用|Desktop only
+真实进程状态|Live process status
+本地 · 最近 500 条|Local · Latest 500
+载入中|Loading
 探索模型中心|Explore Model Hub
 本地优先|Local first
 桌面已连接|Desktop connected
@@ -461,6 +515,10 @@ Web · 浏览器预览|Web · Browser preview
 SQLite · 本地数据中心|SQLite · Local data center
 浏览器本地存储|Browser local storage
 模型服务|Model services
+演示状态|Demo status
+独立样例，不代表真实系统状态。|Isolated samples, not real system status.
+独立示例预览|Demo preview
+演示期间真实系统诊断信息已隐藏。|Real system diagnostics are hidden in demo view.
 个本地配置|local configurations
 所有草稿留在当前设备|All drafts stay on this device
 查看数据设置|View data settings
@@ -487,6 +545,12 @@ SQLite · 本地数据中心|SQLite · Local data center
 创建一个任务草稿，记录目标与上下文。|Create a task draft to capture the goal and context.
 创建第一个任务|Create your first task
 最近活动|Recent activity
+真实活动|Actual activity
+已隐藏|Hidden
+真实活动已隐藏|Actual activity is hidden
+真实配置已隐藏|Actual configurations are hidden
+演示期间真实活动已隐藏。|Real workspace activity is hidden in demo view.
+退出演示视图后可查看当前工作区记录。|Return to workspace view to see current activity.
 欢迎来到 NEXUS|Welcome to NEXUS
 创建草稿或保存设置后，真实操作会出现在这里。|Your actual actions appear here after creating drafts or saving settings.
 等待第一条活动|Waiting for your first activity
@@ -726,6 +790,7 @@ Object.assign(en, {
     'Reopen output from the history below, or start a new terminal task.',
 })
 export const zh: Record<string, string> = {
+  'Attention required': '需要处理',
   EXEC_READ: '读取进程输出失败。',
   EXEC_LINE_LIMIT: '单行输出超过 64 KiB，进程已停止。',
   MEMORY_DESKTOP: '本地记忆需要 NEXUS 桌面版。',
@@ -764,6 +829,10 @@ export const zh: Record<string, string> = {
   interrupted: '已中断',
   EXEC_DESKTOP: '执行能力需要 NEXUS 桌面版。',
   EXEC_DEMO: '演示模式禁止执行任务。',
+  TASK_DEMO: '演示视图禁止创建真实任务草稿。',
+  TASK_UPDATE_DEMO: '演示视图禁止修改真实任务草稿。',
+  WORKFLOW_DEMO: '演示视图禁止保存真实工作流草稿。',
+  WORKSPACE_DEMO: '演示视图禁止修改真实工作区名称。',
   EXEC_DIRECTORY: '请选择已存在的本机绝对路径目录。',
   EXEC_INPUT: '请检查标题、输入内容和超时设置。',
   EXEC_NOT_INSTALLED: '未找到所选 CLI，请先安装并配置本机环境。',

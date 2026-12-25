@@ -124,6 +124,7 @@ export function Modal({
   subtitle,
   children,
   wide = false,
+  initialFocusRef,
 }: {
   open: boolean
   onClose(): void
@@ -131,23 +132,38 @@ export function Modal({
   subtitle?: string
   children: ReactNode
   wide?: boolean
+  initialFocusRef?: { readonly current: HTMLElement | null }
 }) {
   const t = useI18n()
 
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current
-    if (open && dialog && !dialog.open) dialog.showModal()
+    if (open && dialog && !dialog.open) {
+      dialog.showModal()
+      const frame = requestAnimationFrame(() => initialFocusRef?.current?.focus())
+      return () => cancelAnimationFrame(frame)
+    }
     if (!open && dialog?.open) dialog.close()
-  }, [open])
+  }, [initialFocusRef, open])
   return (
     <dialog
       ref={ref}
       className={`modal ${wide ? 'modal-wide' : ''}`}
       aria-label={title}
-      onCancel={onClose}
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose()
+        if (event.target !== event.currentTarget) return
+        const bounds = event.currentTarget.getBoundingClientRect()
+        const outsideDialog =
+          event.clientX < bounds.left ||
+          event.clientX > bounds.right ||
+          event.clientY < bounds.top ||
+          event.clientY > bounds.bottom
+        if (outsideDialog) onClose()
       }}
     >
       <div className="modal-heading">
