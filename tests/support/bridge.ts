@@ -6,8 +6,10 @@ import type { RuntimeEvent } from '../../src/domain/runtime'
 /** Only the IPC transport is substituted; every result comes from the production Rust repositories. */
 export class Bridge {
   closing = false
+  nextFailure: { command: string; action: string; message: string } | null = null
+  nextDelay: { command: string; action: string; milliseconds: number } | null = null
   child: ChildProcessWithoutNullStreams
-  listeners = new Set<(event: RuntimeEvent) => void>()
+  listeners = new Set<(event: RuntimeEvent) => unknown>()
   requests: { command: string; args: unknown }[] = []
   pending: { resolve(value: unknown): void; reject(error: Error): void }[] = []
   constructor(root: string) {
@@ -36,9 +38,21 @@ export class Bridge {
       this.pending.splice(0).forEach((p) => p.reject(new Error('Rust test bridge exited'))),
     )
   }
-  call(command: string, args: unknown = {}): Promise<unknown> {
+  async call(command: string, args: unknown = {}): Promise<unknown> {
     if (this.closing || this.child.stdin.writableEnded)
       return Promise.reject(new Error('Rust test bridge is closed'))
+    const action = (args as { request?: { action?: string } }).request?.action
+    if (this.nextDelay?.command === command && this.nextDelay.action === action) {
+      const delay = this.nextDelay
+      this.nextDelay = null
+      await new Promise((resolve) => setTimeout(resolve, delay.milliseconds))
+    }
+    if (this.nextFailure?.command === command && this.nextFailure.action === action) {
+      const failure = this.nextFailure
+      this.nextFailure = null
+      this.requests.push({ command, args })
+      return Promise.reject(new Error(failure.message))
+    }
     return new Promise((resolve, reject) => {
       this.requests.push({ command, args })
       this.pending.push({ resolve, reject })
@@ -55,13 +69,13 @@ export class Bridge {
 }
 export async function bind(page: Page, source: () => Bridge) {
   let connected: Bridge | undefined
-  const forward = (event: RuntimeEvent) => {
-    void page
+  const forward = (event: RuntimeEvent) =>
+    page
       .evaluate((payload) => {
         window.dispatchEvent(new CustomEvent('nexus-test-runtime', { detail: payload }))
       }, event)
+      .then(() => undefined)
       .catch(() => {}) // Navigation may destroy the old document.
-  }
   await page.exposeBinding('nexusTestInvoke', (_, command: string, args: unknown) => {
     const bridge = source()
     if (connected !== bridge) {
