@@ -58,7 +58,8 @@ export const useModels = create<State>((set, get) => ({
       set({ error: modelError(e) })
     } finally {
       set({ calling: false, busy: false })
-      await Promise.all([get().refresh(), useData.getState().refresh()])
+      if (!useWorkspace.getState().demo)
+        await Promise.all([get().refresh(), useData.getState().refresh()])
     }
   },
   async cancel() {

@@ -34,9 +34,29 @@ describe('workspace data contract', () => {
       updatedAt: now,
       version: 1,
     })
-    const points = activitySeries(snapshot, 7)
+    const points = activitySeries(snapshot.activities, 7)
     expect(points).toHaveLength(7)
     expect(points.at(-1)?.value).toBe(1)
     expect(points.reduce((sum, p) => sum + p.value, 0)).toBe(1)
+  })
+  it('ignores invalid and out-of-window activity timestamps', () => {
+    const now = new Date()
+    const inside = new Date(now)
+    inside.setHours(12, 0, 0, 0)
+    const old = new Date(now.getTime() - 30 * 86400000).toISOString()
+    const activities = [
+      { id: 'inside', createdAt: inside.toISOString() },
+      { id: 'old', createdAt: old },
+      { id: 'invalid', createdAt: 'not-a-date' },
+    ].map((item) => ({
+      ...item,
+      kind: 'task' as const,
+      summary: item.id,
+      updatedAt: old,
+      version: 1,
+    }))
+    const points = activitySeries(activities, 7)
+    expect(points.reduce((sum, p) => sum + p.value, 0)).toBe(1)
+    expect(points.at(-1)?.value).toBe(1)
   })
 })
