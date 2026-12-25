@@ -237,3 +237,86 @@ fn scheduler_emits_for_skipped_occurrence_but_not_idle_ticks() {
     assert_eq!(events[0].0, RuntimeEventKind::Schedule);
     assert_eq!(events[0].1["runs"][0]["status"], "skipped");
 }
+#[test]
+fn schedule_dispatch_rejects_missing_or_already_interrupted_claims() {
+    let root = tempfile::tempdir().unwrap();
+    let mut db = Database::open(root.path()).unwrap();
+    let id = plan(&mut db);
+    save_schedule(&mut db, &id, "once");
+    let (claim_id, _) = db
+        .schedule_claim(chrono::Utc::now() + chrono::Duration::seconds(61))
+        .unwrap()
+        .unwrap();
+    drop(db);
+
+    let mut db = Database::open(root.path()).unwrap();
+    assert!(db
+        .schedule_dispatched(&claim_id, &Ok("run-id".into()))
+        .is_err());
+    assert!(db
+        .schedule_dispatched("missing-claim", &Err("dispatch failed".into()))
+        .is_err());
+    let runs = db.schedule_request(ScheduleRequest::Overview).unwrap();
+    assert_eq!(runs["runs"].as_array().unwrap().len(), 1);
+    assert_eq!(runs["runs"][0]["status"], "interrupted");
+    assert!(runs["runs"][0]["planRunId"].is_null());
+}
+
+#[test]
+fn scheduled_plan_failure_includes_step_error_in_schedule_history() {
+    let root = tempfile::tempdir().unwrap();
+    let mut database = Database::open(root.path()).unwrap();
+    let plan_id = database
+        .plan_save(PlanInput {
+            id: None,
+            version: None,
+            name: "失败原因回归".into(),
+            kind: "workflow".into(),
+            nodes: vec![StepSpec {
+                id: "missing-model".into(),
+                title: "不存在的模型".into(),
+                kind: "model".into(),
+                tool: String::new(),
+                agent_id: None,
+                model_id: Some("missing-model".into()),
+                cwd: String::new(),
+                prompt: "不会发送网络请求".into(),
+                depends_on: vec![],
+            }],
+        })
+        .unwrap();
+    let schedule_id = save_schedule(&mut database, &plan_id, "once");
+    let db = Arc::new(Mutex::new(Some(database)));
+    let process = ProcessHub::default();
+    let plans = PlanHub::default();
+    let gate = RuntimeGate::default();
+    let emit: EventSink = Arc::new(|_| {});
+
+    Scheduler::tick(
+        &db,
+        &process,
+        &plans,
+        &gate,
+        &emit,
+        chrono::Utc::now() + chrono::Duration::seconds(61),
+    )
+    .unwrap();
+    let start = std::time::Instant::now();
+    while plans.active() {
+        assert!(start.elapsed() < std::time::Duration::from_secs(10));
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+
+    let data = with_db(&db, |database| {
+        database.schedule_request(ScheduleRequest::History { cursor: None })
+    })
+    .unwrap();
+    let run = data["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|run| run["scheduleId"] == schedule_id)
+        .unwrap();
+    assert_eq!(run["status"], "failed");
+    assert_eq!(run["error"], "MODEL_NOT_FOUND");
+}

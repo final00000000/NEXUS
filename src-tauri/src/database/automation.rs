@@ -51,7 +51,25 @@ impl ScheduleRepository {
         conn.prepare("SELECT id,version,name,plan_id,plan_version,enabled,interval_seconds,missed_policy,next_run_at,updated_at FROM schedules ORDER BY updated_at DESC").map_err(db_error)?.query_map([],|r|Ok(Schedule{id:r.get(0)?,version:r.get(1)?,name:r.get(2)?,plan_id:r.get(3)?,plan_version:r.get(4)?,enabled:r.get(5)?,interval_seconds:r.get(6)?,missed_policy:r.get(7)?,next_run_at:r.get(8)?,updated_at:r.get(9)?})).map_err(db_error)?.collect::<rusqlite::Result<_>>().map_err(db_error)
     }
     fn synchronize(conn: &Connection) -> Result<()> {
-        conn.execute("UPDATE schedule_runs SET status=(SELECT status FROM plan_runs WHERE id=plan_run_id),finished_at=(SELECT finished_at FROM plan_runs WHERE id=plan_run_id) WHERE status='running' AND plan_run_id IN (SELECT id FROM plan_runs WHERE status<>'running')",[]).map_err(db_error)?;
+        conn.execute(
+            "UPDATE schedule_runs
+             SET status=(SELECT status FROM plan_runs WHERE id=schedule_runs.plan_run_id),
+                 finished_at=(SELECT finished_at FROM plan_runs WHERE id=schedule_runs.plan_run_id),
+                 error=CASE
+                     WHEN (SELECT status FROM plan_runs WHERE id=schedule_runs.plan_run_id)='failed'
+                     THEN COALESCE(
+                         (SELECT error FROM plan_steps
+                          WHERE run_id=schedule_runs.plan_run_id AND status='failed' AND error IS NOT NULL
+                          ORDER BY rowid LIMIT 1),
+                         schedule_runs.error
+                     )
+                     ELSE schedule_runs.error
+                 END
+             WHERE schedule_runs.status='running'
+               AND schedule_runs.plan_run_id IN (SELECT id FROM plan_runs WHERE status<>'running')",
+            [],
+        )
+        .map_err(db_error)?;
         Ok(())
     }
 }
@@ -175,18 +193,24 @@ impl Database {
     }
     pub fn schedule_dispatched(&mut self, id: &str, result: &Result<String>) -> Result<()> {
         self.ensure_usable()?;
-        match result {
-            Ok(run) => {
-                self.conn
-                    .execute(
-                        "UPDATE schedule_runs SET status='running',plan_run_id=?2 WHERE id=?1",
-                        params![id, run],
-                    )
-                    .map_err(db_error)?;
-            }
-            Err(error) => {
-                self.conn.execute("UPDATE schedule_runs SET status='failed',error=?2,finished_at=?3 WHERE id=?1",params![id,error,now()]).map_err(db_error)?;
-            }
+        let changed = match result {
+            Ok(run) => self
+                .conn
+                .execute(
+                    "UPDATE schedule_runs SET status='running',plan_run_id=?2 WHERE id=?1 AND status='dispatching'",
+                    params![id, run],
+                )
+                .map_err(db_error)?,
+            Err(error) => self
+                .conn
+                .execute(
+                    "UPDATE schedule_runs SET status='failed',error=?2,finished_at=?3 WHERE id=?1 AND status='dispatching'",
+                    params![id, error, now()],
+                )
+                .map_err(db_error)?,
+        };
+        if changed != 1 {
+            return Err("SCHEDULE_CLAIM_LOST".into());
         }
         Ok(())
     }

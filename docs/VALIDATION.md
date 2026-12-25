@@ -1,5 +1,19 @@
 # NEXUS 验证记录
 
+## 2026-12-18：调度状态一致性与失败诊断
+
+本轮目标：调度领取成功后，若派发回写无法匹配到仍处于 `dispatching` 的领取记录，必须明确失败，不能静默报告状态已持久化；计划执行中失败时，定时历史也应保留失败步骤的错误原因。
+
+| 检查           | 已执行结果                                                                        |
+| -------------- | --------------------------------------------------------------------------------- |
+| 定向 Rust 回归 | `scheduled_plan_failure_includes_step_error_in_schedule_history`：1/1 通过        |
+| 自动化模块测试 | `cargo test --locked automation::tests`：6/6 通过                                 |
+| 全量 Rust 测试 | `cargo test --locked`：46/46 通过                                                 |
+| 严格 Clippy    | `cargo clippy --locked --all-targets --features test-harness -- -D warnings` 通过 |
+| Rust 格式      | `cargo fmt --check` 通过                                                          |
+
+派发回写回归覆盖重启后已中断的领取和无效领取 ID，并确认状态/planRunId 未被错误改写。失败诊断回归使用不存在的模型 ID，在不发起网络请求的情况下，通过定时历史分页请求验证计划失败后能显示 `MODEL_NOT_FOUND`。测试先复现了历史 `error=null`，再于状态同步中复制首个失败步骤的错误码。未执行前端、E2E 或桌面构建。
+
 ## 2026-12-04：历史分页、备份性能与发行检查
 
 本轮实际实现见 HISTORY_BACKUP_PLAN.md，自审见 REVIEW.md，发行条件见 RELEASE.md。沿用 SQLite v6、既有 UI 和依赖版本。
