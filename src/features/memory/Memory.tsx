@@ -10,7 +10,8 @@ import { Badge, Button, EmptyState, Modal, PageHeader, PhaseNotice } from '../..
 export default function Memory() {
   const t = useI18n()
 
-  const { demo, toggleDemo } = useWorkspace()
+  const demo = useWorkspace((s) => s.demo)
+  const toggleDemo = useWorkspace((s) => s.toggleDemo)
   const conversationCount = useData((s) => s.overview?.conversations.length ?? 0)
   const [category, setCategory] = useState('全部记忆')
   const [query, setQuery] = useState('')

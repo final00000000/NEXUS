@@ -9,7 +9,9 @@ import { Badge, Button, Modal, SectionHeading, formatTime } from '../../componen
 export function BackupPanel({ recovery = false }: { recovery?: boolean }) {
   const t = useI18n()
 
-  const { overview, refresh } = useData()
+  const autoBackup = useData((s) => s.overview?.database.autoBackup ?? false)
+  const databaseWarning = useData((s) => s.overview?.database.warning)
+  const refresh = useData((s) => s.refresh)
   const saving = useWorkspace((s) => s.saving)
   const [items, setItems] = useState<BackupInfo[]>([])
   const [busy, setBusy] = useState(false)
@@ -91,13 +93,10 @@ export function BackupPanel({ recovery = false }: { recovery?: boolean }) {
           <Button
             disabled={busy}
             onClick={() =>
-              void run(
-                () => dataService.autoBackup(!overview?.database.autoBackup),
-                t('自动备份设置已保存'),
-              )
+              void run(() => dataService.autoBackup(!autoBackup), t('自动备份设置已保存'))
             }
           >
-            {overview?.database.autoBackup ? t('关闭自动备份') : t('开启自动备份')}
+            {autoBackup ? t('关闭自动备份') : t('开启自动备份')}
           </Button>
         </div>
       )}
@@ -112,9 +111,7 @@ export function BackupPanel({ recovery = false }: { recovery?: boolean }) {
           {t(error)}
         </p>
       )}
-      {overview?.database.warning && !recovery && (
-        <p className="warning-banner">{overview.database.warning}</p>
-      )}
+      {databaseWarning && !recovery && <p className="warning-banner">{databaseWarning}</p>}
       <div className="backup-list">
         {items.length ? (
           items.map((item) => (

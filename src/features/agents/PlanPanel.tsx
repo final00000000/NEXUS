@@ -47,7 +47,8 @@ export function PlanPanel({
   const history = useHistory(readHistory, historyEvents, !demo)
   const notify = useWorkspace((s) => s.notify)
   const theme = useWorkspace((s) => s.snapshot.preferences.theme)
-  const data = useData((s) => s.overview)
+  const models = useData((s) => s.overview?.models)
+  const agents = useData((s) => s.overview?.agents)
   const [overview, setOverview] = useState<PlanOverview>({ plans: [], runs: [] })
   const [form, setForm] = useState<PlanInput | null>(null)
   const [selected, setSelected] = useState<Plan | null>(null)
@@ -320,8 +321,8 @@ export function PlanPanel({
                   onChange={(e) => setPlannerModel(e.target.value)}
                 >
                   <option value="">{t('选择模型')}</option>
-                  {data?.models
-                    .filter((m) => m.enabled)
+                  {models
+                    ?.filter((m) => m.enabled)
                     .map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.name}
@@ -374,8 +375,8 @@ export function PlanPanel({
                             onChange={(e) => update(i, { agentId: e.target.value || null })}
                           >
                             <option value="">{t('选择 Agent')}</option>
-                            {data?.agents
-                              .filter((a) => a.status !== 'disabled')
+                            {agents
+                              ?.filter((a) => a.status !== 'disabled')
                               .map((a) => (
                                 <option key={a.id} value={a.id}>
                                   {a.name}
@@ -401,8 +402,8 @@ export function PlanPanel({
                           onChange={(e) => update(i, { modelId: e.target.value || null })}
                         >
                           <option value="">{t('选择模型')}</option>
-                          {data?.models
-                            .filter((m) => m.enabled)
+                          {models
+                            ?.filter((m) => m.enabled)
                             .map((m) => (
                               <option key={m.id} value={m.id}>
                                 {m.name}

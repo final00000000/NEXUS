@@ -12,6 +12,7 @@ export function TaskHistory() {
   const t = useI18n()
 
   const tasks = useWorkspace((s) => s.snapshot.tasks)
+  const demo = useWorkspace((s) => s.demo)
   const [taskId, setTaskId] = useState('')
   const [logs, setLogs] = useState<TaskLog[]>([])
   const [error, setError] = useState('')
@@ -20,7 +21,7 @@ export function TaskHistory() {
     setLogs([])
     setError('')
     setLoading(false)
-    if (!taskId || !desktop) return
+    if (demo || !taskId || !desktop) return
     setLoading(true)
     return watchRuntime({
       kinds: ['changed', 'recordError', 'restored'],
@@ -35,7 +36,18 @@ export function TaskHistory() {
         setLoading(false)
       },
     })
-  }, [taskId])
+  }, [demo, taskId])
+  if (demo) {
+    return (
+      <section className="panel section-space">
+        <SectionHeading
+          title={t('本地任务日志')}
+          subtitle={t('读取实际 task_logs 记录 · 最近 500 条')}
+        />
+        <p className="inline-note">{t('演示视图中已隐藏真实执行记录。')}</p>
+      </section>
+    )
+  }
   return (
     <section className="panel section-space">
       <SectionHeading

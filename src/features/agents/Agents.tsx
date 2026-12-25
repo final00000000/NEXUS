@@ -27,8 +27,10 @@ import {
 export default function Agents() {
   const t = useI18n()
 
-  const { demo, toggleDemo, navigate } = useWorkspace()
-  const overview = useData((s) => s.overview)
+  const demo = useWorkspace((s) => s.demo)
+  const toggleDemo = useWorkspace((s) => s.toggleDemo)
+  const navigate = useWorkspace((s) => s.navigate)
+  const agentCount = useData((s) => s.overview?.agents.length ?? 0)
   const [query, setQuery] = useState('')
   const [detail, setDetail] = useState<(typeof demoAgents)[number] | null>(null)
   const [info, setInfo] = useState(false)
@@ -54,7 +56,7 @@ export default function Agents() {
       <div className="section-toolbar">
         <div className="tab-label">
           {t('全部 Agent')}
-          <Badge>{demo ? agents.length : (overview?.agents.length ?? 0)}</Badge>
+          <Badge>{demo ? agents.length : agentCount}</Badge>
         </div>
         <div className="search-field">
           <Search size={16} />

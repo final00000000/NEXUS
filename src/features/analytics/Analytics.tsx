@@ -16,14 +16,33 @@ import { Badge, EmptyState, PageHeader, SectionHeading } from '../../components/
 export default function Analytics() {
   const t = useI18n()
 
-  const { snapshot, demo } = useWorkspace()
+  const activities = useWorkspace((s) => s.snapshot.activities)
+  const demo = useWorkspace((s) => s.demo)
   const [days, setDays] = useState<7 | 30>(7)
-  const { overview, refresh } = useData()
-  const usage = overview?.analytics
+  const analytics = useData((s) => s.overview?.analytics)
+  const hasOverview = useData((s) => s.overview !== null)
+  const overviewDays = useData((s) => s.overviewDays)
+  const dataError = useData((s) => s.error)
+  const dataLoading = useData((s) => s.loading)
+  const refresh = useData((s) => s.refresh)
+  const usageUnavailable =
+    !demo && (Boolean(dataError) || !desktop || overviewDays !== days || !hasOverview)
+  const usageUnavailableMessage =
+    dataLoading && (dataError || !hasOverview || overviewDays !== days)
+      ? t('正在读取本地数据…')
+      : dataError
+        ? t('统计读取失败，刷新后重试。')
+        : !desktop
+          ? t('浏览器预览不提供真实统计。')
+          : t('正在读取本地数据…')
+  const usage = usageUnavailable ? undefined : analytics
   useEffect(() => {
-    void refresh(days)
-  }, [days, refresh])
-  const series = useMemo(() => activitySeries(snapshot, days), [snapshot, days])
+    if (!demo) void refresh(days)
+  }, [days, demo, refresh])
+  const series = useMemo(
+    () => activitySeries(demo ? [] : activities, days),
+    [activities, days, demo],
+  )
   const labels = useMemo(
     () => (demo ? series.map((d) => d.label) : (usage?.trend.map((d) => d.date.slice(5)) ?? [])),
     [demo, series, usage],
@@ -49,36 +68,52 @@ export default function Analytics() {
       label: t('TOKEN 使用'),
       value: demo
         ? `${values.reduce((sum, value) => sum + value, 0).toFixed(1)}k`
-        : String((usage?.inputTokens ?? 0) + (usage?.outputTokens ?? 0)),
+        : usageUnavailable
+          ? '—'
+          : String((usage?.inputTokens ?? 0) + (usage?.outputTokens ?? 0)),
       caption: demo
         ? t('示例 · 累计输入与输出')
-        : t('{0} 次真实调用 · UTC 日期', [usage?.calls ?? 0]),
+        : usageUnavailable
+          ? usageUnavailableMessage
+          : t('{0} 次真实调用 · UTC 日期', [usage?.calls ?? 0]),
       icon: Zap,
     },
     {
       label: t('API 成功率'),
-      value: demo ? '99.2%' : usage?.successRate == null ? '—' : `${usage.successRate.toFixed(1)}%`,
+      value: demo
+        ? '99.2%'
+        : usageUnavailable
+          ? '—'
+          : usage?.successRate == null
+            ? '—'
+            : `${usage.successRate.toFixed(1)}%`,
       caption: demo
         ? t('示例 · 124 次请求')
-        : usage?.calls
-          ? t('基于实际调用记录')
-          : t('无请求，无法计算'),
+        : usageUnavailable
+          ? usageUnavailableMessage
+          : usage?.calls
+            ? t('基于实际调用记录')
+            : t('无请求，无法计算'),
       icon: CheckCircle2,
     },
     {
       label: t('平均调用耗时'),
       value: demo
         ? '4.8s'
-        : usage?.averageDurationMs == null
+        : usageUnavailable || usage?.averageDurationMs == null
           ? '—'
           : `${(usage.averageDurationMs / 1000).toFixed(2)}s`,
-      caption: demo ? t('示例 · 调用时长') : t('依据模型调用记录'),
+      caption: demo
+        ? t('示例 · 调用时长')
+        : usageUnavailable
+          ? usageUnavailableMessage
+          : t('依据模型调用记录'),
       icon: Clock3,
     },
     {
       label: t('本地活动'),
-      value: String(series.reduce((sum, item) => sum + item.value, 0)),
-      caption: t('真实 · 近 {0} 天', [days]),
+      value: demo ? '—' : String(series.reduce((sum, item) => sum + item.value, 0)),
+      caption: demo ? t('演示期间真实活动已隐藏。') : t('真实 · 近 {0} 天', [days]),
       icon: Activity,
     },
   ]
@@ -94,6 +129,7 @@ export default function Analytics() {
               <button
                 key={value}
                 className={days === value ? 'selected' : ''}
+                aria-pressed={days === value}
                 onClick={() => setDays(value)}
               >
                 {t('近')}
@@ -103,7 +139,7 @@ export default function Analytics() {
           </div>
         }
       />
-      <DataStatus />
+      {!demo && <DataStatus />}
       {!!usage?.unreportedCalls && !demo && (
         <p className="inline-note">
           {t('有 {0} 次调用未报告完整用量；Token 合计仅包含已报告数量。', [usage.unreportedCalls])}
@@ -118,7 +154,7 @@ export default function Analytics() {
             </div>
             <strong>{stat.value}</strong>
             <small>{stat.caption}</small>
-            {demo && i < 3 && <Badge tone="amber">{t('示例')}</Badge>}
+            {demo && <Badge tone="amber">{i === 3 ? t('已隐藏') : t('示例')}</Badge>}
           </div>
         ))}
       </div>
@@ -134,19 +170,31 @@ export default function Analytics() {
             </Badge>
           }
         />
-        <TrendChart
-          labels={labels}
-          values={inputValues}
-          secondary={secondary}
-          secondaryLabel={demo ? t('示例 · 输出 Token (k)') : t('输出 Token')}
-          label={demo ? t('示例 · 输入 Token (k)') : t('输入 Token')}
-        />
+        {usageUnavailable ? (
+          <div className="analytics-chart-placeholder" role="status">
+            {usageUnavailableMessage}
+          </div>
+        ) : (
+          <TrendChart
+            labels={labels}
+            values={inputValues}
+            secondary={secondary}
+            secondaryLabel={demo ? t('示例 · 输出 Token (k)') : t('输出 Token')}
+            label={demo ? t('示例 · 输入 Token (k)') : t('输入 Token')}
+          />
+        )}
       </section>
       <div className="two-columns section-space">
         <section className="panel">
           <SectionHeading
             title={t('模型使用排行')}
-            subtitle={demo ? t('独立演示数据') : t('依据真实调用聚合')}
+            subtitle={
+              demo
+                ? t('独立演示数据')
+                : usageUnavailable
+                  ? t('统计暂不可用')
+                  : t('依据真实调用聚合')
+            }
           />
           {demo ? (
             <div className="ranking">
@@ -169,6 +217,13 @@ export default function Analytics() {
                 </div>
               ))}
             </div>
+          ) : usageUnavailable ? (
+            <EmptyState
+              compact
+              icon={BarChart3}
+              title={t('模型排行暂不可用')}
+              description={usageUnavailableMessage}
+            />
           ) : usage?.ranking.length ? (
             <div className="data-records">
               {usage.ranking.map((model, index) => (
@@ -197,18 +252,22 @@ export default function Analytics() {
           <SectionHeading title={t('数据来源')} subtitle={t('每个指标都有明确的来源')} />
           <div className="data-source-row">
             <span>{t('工作区活动')}</span>
-            <Badge tone="green">{t('真实本地数据')}</Badge>
+            {demo ? (
+              <Badge tone="amber">{t('真实活动已隐藏')}</Badge>
+            ) : (
+              <Badge tone="green">{t('真实本地数据')}</Badge>
+            )}
           </div>
           <div className="data-source-row">
             <span>{t('模型调用与 Token')}</span>
-            <Badge tone={demo ? 'amber' : 'neutral'}>
-              {demo ? t('示例数据') : t('SQLite 真实聚合')}
+            <Badge tone={demo || usageUnavailable ? 'amber' : 'neutral'}>
+              {demo ? t('示例数据') : usageUnavailable ? t('统计暂不可用') : t('SQLite 真实聚合')}
             </Badge>
           </div>
           <div className="data-source-row">
             <span>{t('Agent 执行耗时')}</span>
-            <Badge tone={demo ? 'amber' : 'neutral'}>
-              {demo ? t('示例数据') : t('SQLite 真实聚合')}
+            <Badge tone={demo || usageUnavailable ? 'amber' : 'neutral'}>
+              {demo ? t('示例数据') : usageUnavailable ? t('统计暂不可用') : t('SQLite 真实聚合')}
             </Badge>
           </div>
           <p className="data-source-note">
@@ -216,7 +275,7 @@ export default function Analytics() {
           </p>
         </section>
       </div>
-      {!demo && <ExecutionStatistics days={days} />}
+      {!demo && desktop && <ExecutionStatistics days={days} />}
     </div>
   )
 }
@@ -225,29 +284,50 @@ function ExecutionStatistics({ days }: { days: 7 | 30 }) {
   const t = useI18n()
   const [data, setData] = useState<ExecutionContract['statistics'][1] | null>(null)
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(desktop)
+  const [retry, setRetry] = useState(0)
   useEffect(() => {
-    if (!desktop) return
+    if (!desktop) {
+      setLoading(false)
+      return
+    }
     setData(null)
+    setError('')
+    setLoading(true)
     return watchRuntime({
       kinds: ['changed', 'recordError', 'restored'],
       read: () => executionService.statistics(days),
       onData: (value) => {
         setData(value)
         setError('')
+        setLoading(false)
       },
-      onError: (e) => setError(errorMessage(e)),
+      onError: (e) => {
+        setError(errorMessage(e))
+        setLoading(false)
+      },
     })
-  }, [days])
+  }, [days, retry])
   return (
     <section className="panel section-space runtime-history">
       <SectionHeading
         title={t('进程执行统计')}
         subtitle={t('实际终端和 CLI 执行记录 · 近 {0} 个 UTC 日期', [days])}
       />
-      {error ? (
-        <p role="alert" className="error-banner">
-          {t(error)}
-        </p>
+      {loading ? (
+        <div role="status" className="inline-note" aria-live="polite">
+          {t('正在读取运行统计…')}
+        </div>
+      ) : error ? (
+        <div role="alert" className="error-banner">
+          <span>{t(error)}</span>
+          <button
+            className="button button-secondary"
+            onClick={() => setRetry((value) => value + 1)}
+          >
+            {t('重试运行统计')}
+          </button>
+        </div>
       ) : (
         <div className="runtime-toolbar">
           <span>{t('已结束 {0} 次', [data?.completed ?? 0])}</span>

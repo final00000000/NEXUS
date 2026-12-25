@@ -11,7 +11,12 @@ import { DataStatus } from '../../components/DataStatus'
 export function Conversations({ query }: { query: string }) {
   const t = useI18n()
 
-  const { overview, busy, mutate, error } = useData()
+  const conversations = useData((s) => s.overview?.conversations)
+  const agents = useData((s) => s.overview?.agents)
+  const busy = useData((s) => s.busy)
+  const mutate = useData((s) => s.mutate)
+  const mutationError = useData((s) => s.mutationError)
+  const clearMutationError = useData((s) => s.clearMutationError)
   const [form, setForm] = useState<ConversationInput | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
@@ -20,9 +25,30 @@ export function Conversations({ query }: { query: string }) {
   const [content, setContent] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
   const [removing, setRemoving] = useState<Conversation | null>(null)
-  const conversation = overview?.conversations.find((c) => c.id === selected)
+  const conversation = conversations?.find((c) => c.id === selected)
   const records =
-    overview?.conversations.filter((c) => c.title.toLowerCase().includes(query.toLowerCase())) ?? []
+    conversations?.filter((c) => c.title.toLowerCase().includes(query.toLowerCase())) ?? []
+  function addConversation() {
+    clearMutationError()
+    setForm({ title: '', agentId: null })
+  }
+  function editConversation(conversation: Conversation) {
+    clearMutationError()
+    setForm({
+      id: conversation.id,
+      version: conversation.version,
+      title: conversation.title,
+      agentId: conversation.agentId,
+    })
+  }
+  function openConversation(id: string) {
+    clearMutationError()
+    setSelected(id)
+  }
+  function removeConversation(conversation: Conversation) {
+    clearMutationError()
+    setRemoving(conversation)
+  }
   useEffect(() => {
     setMessages([])
     setContent('')
@@ -62,7 +88,7 @@ export function Conversations({ query }: { query: string }) {
         title={t('本地会话')}
         subtitle={t('手动记录上下文，不会生成 AI 回复')}
         action={
-          <Button disabled={!desktop} onClick={() => setForm({ title: '', agentId: null })}>
+          <Button disabled={!desktop} onClick={addConversation}>
             <Plus size={15} />
             {t('新建会话')}
           </Button>
@@ -79,22 +105,13 @@ export function Conversations({ query }: { query: string }) {
                   <small>{formatTime(record.updatedAt)}</small>
                 </div>
                 <div className="record-actions">
-                  <Button onClick={() => setSelected(record.id)}>
+                  <Button onClick={() => openConversation(record.id)}>
                     {t('打开')} {record.title}
                   </Button>
-                  <Button
-                    onClick={() =>
-                      setForm({
-                        id: record.id,
-                        version: record.version,
-                        title: record.title,
-                        agentId: record.agentId,
-                      })
-                    }
-                  >
+                  <Button onClick={() => editConversation(record)}>
                     {t('编辑')} {record.title}
                   </Button>
-                  <Button variant="ghost" onClick={() => setRemoving(record)}>
+                  <Button variant="ghost" onClick={() => removeConversation(record)}>
                     {t('删除')} {record.title}
                   </Button>
                 </div>
@@ -142,16 +159,16 @@ export function Conversations({ query }: { query: string }) {
                 onChange={(e) => setForm({ ...form, agentId: e.target.value || null })}
               >
                 <option value="">{t('暂不关联')}</option>
-                {overview?.agents.map((a) => (
+                {agents?.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
                   </option>
                 ))}
               </select>
             </label>
-            {error && (
+            {mutationError && (
               <p role="alert" className="error-banner">
-                {t(error)}
+                {t(mutationError)}
               </p>
             )}
             <div className="modal-footer">
@@ -248,9 +265,9 @@ export function Conversations({ query }: { query: string }) {
               onChange={(e) => setContent(e.target.value)}
             />
           </label>
-          {(loadError || error) && (
+          {(loadError || mutationError) && (
             <p role="alert" className="error-banner">
-              {loadError || error}
+              {t(loadError || mutationError || '')}
             </p>
           )}
           <div className="modal-footer">
@@ -277,7 +294,7 @@ export function Conversations({ query }: { query: string }) {
         title={t('删除会话及消息')}
         subtitle={t('确认删除「{0}」及其所有本地消息？', [removing?.title ?? ''])}
       >
-        <div className="modal-body">{error && <p role="alert">{t(error)}</p>}</div>
+        <div className="modal-body">{mutationError && <p role="alert">{t(mutationError)}</p>}</div>
         <div className="modal-footer">
           <Button onClick={() => setRemoving(null)}>{t('取消')}</Button>
           <Button
